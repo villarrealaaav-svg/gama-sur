@@ -750,6 +750,33 @@
 
   .utility-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 10px; }
 
+
+  /* ── Cargar tabla ZWCAD/Excel ── */
+  .zw-panel { border:2px solid var(--blue-brand); }
+  .zw-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:760px){ .zw-grid{grid-template-columns:1fr;} }
+  .zw-drop { border:2px dashed var(--blue-300); border-radius:8px; padding:16px; text-align:center; background:var(--blue-bg); cursor:pointer; }
+  .zw-drop:hover, .zw-drop.over { border-color:var(--blue-brand); background:var(--blue-50); }
+  .zw-drop strong { color:var(--blue-deep); display:block; font-size:14px; margin-bottom:4px; }
+  .zw-drop span { font-size:11px; color:var(--ink-soft); }
+  #zwPaste { width:100%; min-height:104px; resize:vertical; font-family:'JetBrains Mono',monospace; font-size:11px; padding:9px; border:1px solid var(--blue-200); border-radius:8px; }
+  .zw-opts { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:end; margin:12px 0; font-size:12px; }
+  .zw-opts label { display:flex; flex-direction:column; gap:4px; font-weight:600; color:var(--ink-soft); font-size:11px; text-transform:uppercase; letter-spacing:.04em; }
+  .zw-opts select { padding:7px 8px; border:1px solid var(--blue-200); border-radius:6px; font-family:inherit; font-size:12px; background:#fff; color:var(--ink); }
+  .zw-check { flex-direction:row !important; align-items:center; text-transform:none !important; letter-spacing:0 !important; font-size:12px !important; padding-bottom:7px; cursor:pointer; }
+  .zw-scroll { overflow:auto; max-height:420px; border:1px solid var(--line); border-radius:8px; }
+  table.zw-prev { border-collapse:collapse; width:100%; font-size:11px; min-width:640px; }
+  table.zw-prev th { background:var(--blue-50); color:var(--blue-deep); padding:7px; text-align:left; border-bottom:2px solid var(--blue-200); position:sticky; top:0; vertical-align:top; }
+  table.zw-prev td { padding:5px 7px; border-bottom:1px solid var(--line); white-space:nowrap; max-width:260px; overflow:hidden; text-overflow:ellipsis; }
+  table.zw-prev tr:nth-child(even) td { background:var(--blue-bg); }
+  table.zw-prev select { width:100%; min-width:128px; padding:5px; border:1px solid var(--blue-300); border-radius:5px; font-size:11px; font-weight:600; color:var(--blue-deep); background:#fff; }
+  .zw-status { font-size:12px; margin:10px 0; padding:9px 11px; border-radius:8px; background:var(--blue-50); color:var(--blue-deep); }
+  .zw-status.warn { background:var(--warn); color:var(--warn-ink); }
+  .zw-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; align-items:center; }
+  .zw-apply { background:#EA580C; color:#fff; border:1px solid #EA580C; padding:10px 18px; font-size:13px; font-weight:700; border-radius:8px; cursor:pointer; }
+  .zw-apply:disabled { opacity:.45; cursor:not-allowed; }
+  @media print { #zwSection { display:none !important; } }
+
   /* PRINT — corregido: cada pestaña activa imprime sus secciones */
   @media print {
     body { background: #fff; }
@@ -909,6 +936,7 @@
     <button class="primary" id="btnSave" title="Guardar (Ctrl+S) — sobreescribe el archivo abierto">💾 Guardar</button>
     <button id="btnSaveAs" title="Primera vez: crea el archivo · Después: guarda en nueva ubicación">Guardar como…</button>
     <button id="btnOpen" title="Abrir proyecto">📂 Abrir</button>
+    <button id="btnZwImport" title="Cargar tabla exportada de ZWCAD o Excel (.csv, .xlsx, .xls) o pegada" style="background:#EA580C;color:#fff;border-color:#EA580C;font-weight:700;">📥 Cargar tabla de ZWCAD/Excel</button>
     <span class="file-name" id="fileName">— archivo base · sin asociar —</span>
     <input type="file" id="importInput" accept=".json" style="display:none;">
   </div>
@@ -1031,6 +1059,89 @@
       </div>
     </section>
 
+    <section class="zw-panel" id="zwSection" style="display:none;">
+      <h2>📥 Cargar tabla de ZWCAD / Excel <span class="hint">.csv · .xlsx · .xls · o pegar la tabla copiada</span></h2>
+      <div class="body">
+        <p style="font-size:12px;color:var(--ink-soft);margin-bottom:12px;">
+          En ZWCAD exporta tu tabla a <strong>.csv</strong> o Excel, o cópiala y pégala aquí.
+          Primero verás una <strong>vista previa</strong>: revisa qué es cada columna y corrige el mapeo si hace falta.
+          Nada se aplica hasta que pulses <strong>“Aplicar al proyecto”</strong>.
+        </p>
+        <div class="zw-grid">
+          <div>
+            <div class="zw-drop" id="zwDrop" role="button" tabindex="0" title="Elegir archivo">
+              <strong>📂 Elegir archivo o soltarlo aquí</strong>
+              <span>CSV, TSV, TXT, XLSX o XLS (también acepta .svc si ZWCAD lo nombra así)</span>
+            </div>
+            <input type="file" id="zwFile" accept=".csv,.tsv,.txt,.xlsx,.xls,.svc,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" style="display:none;">
+            <div class="zw-opts" style="margin-bottom:0;">
+              <label id="zwSheetWrap" style="display:none;">Hoja de Excel
+                <select id="zwSheet"></select>
+              </label>
+            </div>
+          </div>
+          <div>
+            <label for="zwPaste" style="display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);margin-bottom:5px;">…o pega aquí la tabla copiada de Excel / ZWCAD</label>
+            <textarea id="zwPaste" placeholder="Concepto&#9;Cantidad&#9;Largo (m)&#9;Ancho (m)&#10;Recámara&#9;1&#9;4.82&#9;4.20&#10;Panel M20&#9;12&#9;4.80"></textarea>
+            <div style="margin-top:7px;display:flex;gap:7px;flex-wrap:wrap;">
+              <button type="button" class="ghost" id="zwReadPaste">Leer tabla pegada</button>
+              <button type="button" class="ghost" id="zwExample">Ver un ejemplo</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="zwPreviewWrap" style="display:none;">
+          <div class="zw-opts">
+            <label>¿Cómo aplicar cada renglón?
+              <select id="zwMode">
+                <option value="auto" selected>Automático (recomendado)</option>
+                <option value="areas">Solo áreas A × B</option>
+                <option value="paneles">Solo paneles: largo × piezas</option>
+                <option value="extras">Solo materiales / extras</option>
+              </select>
+            </label>
+            <label>Destino
+              <select id="zwDest">
+                <option value="add" selected>Agregar a lo que ya hay</option>
+                <option value="replace">Reemplazar áreas y paneles actuales</option>
+              </select>
+            </label>
+            <label>Medidas sin unidad vienen en
+              <select id="zwUnit">
+                <option value="m" selected>metros (m)</option>
+                <option value="cm">centímetros (cm)</option>
+                <option value="mm">milímetros (mm)</option>
+              </select>
+            </label>
+            <label>Nivel por defecto
+              <select id="zwNivel">
+                <option value="Entrepiso 1" selected>Entrepiso 1</option>
+                <option value="Entrepiso 2">Entrepiso 2</option>
+                <option value="Entrepiso 3">Entrepiso 3</option>
+                <option value="Entrepiso 4">Entrepiso 4</option>
+                <option value="Azotea">Azotea</option>
+              </select>
+            </label>
+            <label class="zw-check"><input type="checkbox" id="zwHeader" checked> Primera fila = encabezados</label>
+            <label class="zw-check"><input type="checkbox" id="zwPricePanel"> Precio de la tabla = precio $/ml del panel</label>
+          </div>
+          <div class="hint" style="margin-bottom:8px;">
+            Automático: renglón con <strong>largo + ancho</strong> → área A×B (si trae cantidad, se repite esa área) ·
+            <strong>panel + largo + piezas</strong> (sin ancho) → paneles de Modo Tabla ·
+            <strong>concepto + cantidad + precio</strong> sin medidas → material extra.
+            Si falta el ancho pero viene el área m², el ancho se calcula solo.
+          </div>
+          <div class="zw-scroll"><div id="zwPreview"></div></div>
+          <div class="zw-status" id="zwStatus"></div>
+          <div class="zw-actions">
+            <button type="button" class="zw-apply" id="zwApply">✅ Aplicar al proyecto</button>
+            <button type="button" class="ghost" id="zwCancel">Cancelar / limpiar</button>
+            <span class="hint">Al aplicar se recalculan despiece, pedido, cotización, prefactura y Logística 3D. Tu cliente, precios y demás datos no se borran.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section>
       <h2>Áreas del proyecto <span class="hint">edición directa · clic en cualquier celda</span></h2>
       <div class="body">
@@ -1038,6 +1149,7 @@
           <div class="nivel-tab" id="modoTabArea" onclick="setAreaModo('area')">📐 Modo Área <span class="hint" style="font-size:9px;font-weight:400;">A × B</span></div>
           <div class="nivel-tab" id="modoTabTabla" onclick="setAreaModo('tabla')">🔢 Modo Tabla <span class="hint" style="font-size:9px;font-weight:400;">largo + cantidad</span></div>
         </div>
+        <div style="margin:0 0 10px;"><button type="button" class="ghost" id="btnZwImport2">📥 Cargar tabla de ZWCAD/Excel (.csv · .xlsx · pegar)</button></div>
         <div id="modoAreaWrap">
           <form class="area-form" id="areaForm" onsubmit="return false;"
                 style="grid-template-columns:2fr 80px 80px 1.3fr 1.2fr 1.3fr auto;">
@@ -3516,6 +3628,451 @@ document.getElementById('addBtn').addEventListener('click', addAreaFromForm);
     if (e.key === 'Enter') { e.preventDefault(); addAreaFromForm(); }
   });
 });
+
+
+/* ============================================================
+   CARGAR TABLA DE ZWCAD / EXCEL (.csv · .xlsx · .xls · pegado)
+   Vista previa + mapeo editable. Nada toca STATE hasta Aplicar.
+   XLSX ya viene cargado en <head> (xlsx-js-style) para el pedido
+   Novidesa; se reusa para leer .xlsx/.xls, sin CDN nuevo.
+   ============================================================ */
+/* ZWCAD-IMPORT-START */
+const ZW_FIELDS = [
+  ['ignore',   '— Ignorar columna —'],
+  ['concepto', 'Concepto / área / panel'],
+  ['panel',    'Tipo de panel (M16…M32)'],
+  ['cantidad', 'Cantidad / piezas'],
+  ['largo',    'Largo / Lado A (m)'],
+  ['ancho',    'Ancho / Lado B (m)'],
+  ['totalMl',  'Total ml (÷ piezas = largo)'],
+  ['areaM2',   'Área (m²)'],
+  ['precio',   'Precio / P.U. ($)'],
+  ['nivel',    'Nivel'],
+  ['unidad',   'Unidad (pza, kg, m²…)'],
+];
+const ZW = { rows: [], headerRow: 0, mapping: [], sourceName: '', workbook: null };
+
+function zwNorm(s) {
+  return String(s == null ? '' : s).toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/²/g, '2').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+/* Número tolerante: "$1,234.56", "1.234,56", "4,82", "4.82m", "482cm",
+   "4820 mm", "12.5 m2", "12 pzas". Devuelve {value, unit} o null. */
+function zwParseNumber(raw) {
+  if (raw == null || raw === '') return null;
+  if (typeof raw === 'number') return isFinite(raw) ? { value: raw, unit: '' } : null;
+  let s = String(raw).trim();
+  if (!s) return null;
+  let unit = '';
+  const um = s.match(/(m2|m²|cm|mm|ml|mts?|metros?|pzas?|piezas?|kg|lt?|m)\s*$/i);
+  if (um && /\d/.test(s.slice(0, um.index))) {
+    unit = um[1].toLowerCase().replace('²', '2');
+    s = s.slice(0, um.index).trim();
+  }
+  s = s.replace(/[$€\s ]/g, '');
+  if (!/^-?[\d.,]+$/.test(s) || !/\d/.test(s)) return null;
+  const neg = s.startsWith('-'); s = s.replace(/^-/, '');
+  const lastDot = s.lastIndexOf('.'), lastComma = s.lastIndexOf(',');
+  if (lastDot >= 0 && lastComma >= 0) {
+    // El último separador es el decimal; el otro es de miles.
+    if (lastComma > lastDot) s = s.replace(/\./g, '').replace(',', '.');
+    else s = s.replace(/,/g, '');
+  } else if (lastComma >= 0) {
+    const parts = s.split(',');
+    // 1,234 / 1,234,567 = miles · 4,82 / 12,5 = decimal
+    if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3 && parts[0].length <= 3 && Number(parts[0]) >= 1 && parts[1] === '000')) s = parts.join('');
+    else if (parts.length === 2 && parts[1].length === 3 && parts[0].length > 1) s = parts.join(''); // 12,500 = doce mil quinientos
+    else s = s.replace(',', '.');
+  } else if (lastDot >= 0) {
+    const parts = s.split('.');
+    if (parts.length > 2) s = parts.slice(0, -1).join('') + '.' + parts[parts.length - 1]; // 1.234.567,89 ya resuelto arriba; 1.234.56 raro
+  }
+  const v = Number(s);
+  return isFinite(v) ? { value: neg ? -v : v, unit } : null;
+}
+function zwNum(raw) { const p = zwParseNumber(raw); return p ? p.value : null; }
+/* Medida a metros: unidad pegada manda; si no, la elegida en la UI. */
+function zwMeasureM(raw, defaultUnit) {
+  const p = zwParseNumber(raw); if (!p) return null;
+  const u = p.unit || defaultUnit || 'm';
+  if (u === 'cm') return p.value / 100;
+  if (u === 'mm') return p.value / 1000;
+  return p.value; // m, mt, metro(s), ml como largo
+}
+/* CSV/TSV/pegado con comillas. Detecta tab, ; , o | por la 1ª línea útil. */
+function zwParseDelimited(text) {
+  const clean = String(text || '').replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  const lines = clean.split('\n').filter(l => l.trim() !== '');
+  if (!lines.length) return [];
+  const counts = { '\t': 0, ';': 0, ',': 0, '|': 0 };
+  lines.slice(0, 8).forEach(l => {
+    let inQ = false;
+    for (const ch of l) {
+      if (ch === '"') inQ = !inQ;
+      else if (!inQ && counts[ch] !== undefined) counts[ch]++;
+    }
+  });
+  let delim = '\t', best = -1;
+  Object.keys(counts).forEach(d => { if (counts[d] > best) { best = counts[d]; delim = d; } });
+  if (best === 0) delim = '\t';
+  const rows = [];
+  let row = [], cell = '', inQ = false;
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (inQ) {
+      if (ch === '"') {
+        if (clean[i + 1] === '"') { cell += '"'; i++; } else inQ = false;
+      } else cell += ch;
+    } else if (ch === '"') inQ = true;
+    else if (ch === delim) { row.push(cell); cell = ''; }
+    else if (ch === '\n') { row.push(cell); cell = ''; rows.push(row); row = []; }
+    else cell += ch;
+  }
+  row.push(cell); rows.push(row);
+  return rows
+    .map(r => r.map(c => (typeof c === 'string' ? c.trim() : c)))
+    .filter(r => r.some(c => String(c == null ? '' : c).trim() !== ''));
+}
+function zwGuessField(header) {
+  const h = ' ' + zwNorm(header) + ' ';
+  if (!h.trim()) return 'ignore';
+  if (/\b(total|subtotal|importe|monto)\b/.test(h) && !/\bml\b/.test(h)) return 'ignore';
+  if (/\b(precio|pu|p u|costo unitario|unitario)\b/.test(h) || h.includes(' $ ')) return 'precio';
+  if (/\b(cantidad|cant|piezas|pzas|pza|qty|numero de piezas|no piezas|n piezas)\b/.test(h)) return 'cantidad';
+  if (/\b(area|superficie|m2)\b/.test(h)) return 'areaM2';
+  if (/\b(ml|metros lineales|metro lineal|longitud total|total ml)\b/.test(h) && !/\blargo\b/.test(h)) return 'totalMl';
+  if (/\b(ancho|lado b|b|claro ancho|fondo)\b/.test(h)) return 'ancho';
+  if (/\b(largo|longitud|claro|lado a|a|medida|dimension)\b/.test(h)) return 'largo';
+  if (/\b(nivel|piso|planta)\b/.test(h)) return 'nivel';
+  if (/\b(unidad|und|u)\b/.test(h)) return 'unidad';
+  if (/\b(panel|tipo|modelo|espesor)\b/.test(h)) return 'panel';
+  if (/\b(concepto|descripcion|nombre|area|espacio|ubicacion|identificador|clave|material|producto)\b/.test(h)) return 'concepto';
+  return 'ignore';
+}
+/* Fila de encabezados: la de más palabras conocidas en las 1ªs 10 filas
+   (ZWCAD/Excel suelen traer título arriba). Sin aciertos → fila 0. */
+function zwFindHeaderRow(rows) {
+  let bestIx = 0, bestScore = 0;
+  rows.slice(0, 10).forEach((r, ix) => {
+    let score = 0;
+    r.forEach(c => { if (zwGuessField(c) !== 'ignore') score++; });
+    if (score > bestScore) { bestScore = score; bestIx = ix; }
+  });
+  return { index: bestIx, score: bestScore };
+}
+function zwPanelCodeFromText(text) {
+  const s = String(text == null ? '' : text).toUpperCase();
+  const m = s.match(/\bM\s?(16|18|20|25|29|32)\b/);
+  if (m) return 'M' + m[1];
+  const e = s.match(/\b(15|18|20|25|29|32)\s?CM\b/);
+  if (e) {
+    const byEspesor = { '15': 'M16', '18': 'M18', '20': 'M20', '25': 'M25', '29': 'M29', '32': 'M32' };
+    return byEspesor[e[1]] || null;
+  }
+  return null;
+}
+function zwNivelFromText(text, fallback) {
+  const s = zwNorm(text);
+  if (s.includes('azotea')) return 'Azotea';
+  const m = s.match(/(?:entrepiso|nivel|piso|planta)\s*([1-4])/) || s.match(/^([1-4])$/);
+  if (m) return 'Entrepiso ' + m[1];
+  return fallback || 'Entrepiso 1';
+}
+/* Interpreta las filas ya mapeadas. Puro: no toca STATE.
+   opts: {mode, unit, nivel, priceAsPanel}
+   Devuelve {areas, paneles, extras, preciosPanel, omitidas, avisos} */
+function zwInterpret(rows, mapping, opts) {
+  const mode = (opts && opts.mode) || 'auto';
+  const unit = (opts && opts.unit) || 'm';
+  const out = { areas: [], paneles: [], extras: [], preciosPanel: {}, omitidas: 0, avisos: [] };
+  const col = {};
+  mapping.forEach((f, i) => { if (f && f !== 'ignore' && col[f] === undefined) col[f] = i; });
+  const get = (r, f) => (col[f] === undefined ? '' : r[col[f]]);
+  rows.forEach((r, ri) => {
+    const conceptoRaw = String(get(r, 'concepto') == null ? '' : get(r, 'concepto')).trim();
+    const panelRaw = String(get(r, 'panel') == null ? '' : get(r, 'panel')).trim();
+    const concepto = conceptoRaw || panelRaw;
+    const cn = zwNorm(concepto);
+    if (!concepto && col.cantidad === undefined && col.largo === undefined) { out.omitidas++; return; }
+    if (/^(total|subtotal|suma|gran total)\b/.test(cn)) { out.omitidas++; return; }
+    let cantidad = zwNum(get(r, 'cantidad'));
+    let largo = zwMeasureM(get(r, 'largo'), unit);
+    let ancho = zwMeasureM(get(r, 'ancho'), unit);
+    const totalMl = zwNum(get(r, 'totalMl'));
+    const areaM2 = zwNum(get(r, 'areaM2'));
+    const precio = zwNum(get(r, 'precio'));
+    const nivel = zwNivelFromText(get(r, 'nivel'), opts && opts.nivel);
+    const unidad = String(get(r, 'unidad') || '').trim();
+    const code = zwPanelCodeFromText(panelRaw) || zwPanelCodeFromText(conceptoRaw);
+    if ((largo == null || largo <= 0) && totalMl > 0) {
+      largo = cantidad > 0 ? totalMl / cantidad : totalMl;
+      if (!(cantidad > 0)) cantidad = 1;
+    }
+    if ((ancho == null || ancho <= 0) && largo > 0 && areaM2 > 0) ancho = areaM2 / largo;
+    if ((largo == null || largo <= 0) && ancho > 0 && areaM2 > 0) largo = areaM2 / ancho;
+    const tieneArea = largo > 0 && ancho > 0;
+    const tienePanel = largo > 0 && cantidad > 0;
+    let destino = null;
+    if (mode === 'areas') destino = tieneArea ? 'area' : null;
+    else if (mode === 'paneles') destino = (largo > 0) ? 'panel' : null;
+    else if (mode === 'extras') destino = concepto ? 'extra' : null;
+    else destino = tieneArea ? 'area' : (tienePanel || (code && largo > 0) ? 'panel' : (concepto ? 'extra' : null));
+
+    if (destino === 'area') {
+      const veces = Math.max(1, Math.min(200, Math.round(cantidad) || 1));
+      for (let k = 0; k < veces; k++) {
+        out.areas.push({
+          name: (concepto || ('Área importada ' + (ri + 1))) + (veces > 1 ? ' (' + (k + 1) + '/' + veces + ')' : ''),
+          a: +largo.toFixed(3), b: +ancho.toFixed(3), nivel,
+          panelCode: code || 'auto', direccion: 'corto', mallaPasta: false,
+        });
+      }
+      if (code && precio > 0 && opts && opts.priceAsPanel) out.preciosPanel[code] = precio;
+    } else if (destino === 'panel') {
+      const qty = Math.max(1, Math.round(cantidad) || 1);
+      let pcode = code;
+      if (!pcode && typeof selectPanelType === 'function') {
+        const t = selectPanelType(largo); pcode = t ? t.code : null;
+      }
+      if (!pcode) { out.omitidas++; out.avisos.push('Renglón ' + (ri + 1) + ': largo ' + largo + ' m fuera de rango de paneles, se omitió.'); return; }
+      out.paneles.push({ code: pcode, largo: +largo.toFixed(3), qty });
+      if (precio > 0 && opts && opts.priceAsPanel) out.preciosPanel[pcode] = precio;
+    } else if (destino === 'extra') {
+      const cant = cantidad > 0 ? cantidad : (areaM2 > 0 ? areaM2 : 1);
+      out.extras.push({
+        concepto, unidad: unidad || (areaM2 > 0 && !(cantidad > 0) ? 'm²' : 'pza'),
+        cantidad: cant, pu: precio > 0 ? precio : 0, notas: 'Importado ZWCAD/Excel',
+      });
+    } else {
+      out.omitidas++;
+    }
+  });
+  return out;
+}
+/* ZWCAD-IMPORT-END */
+
+/* ── UI ── */
+function zwEsc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function zwOpts() {
+  return {
+    mode: document.getElementById('zwMode').value,
+    unit: document.getElementById('zwUnit').value,
+    nivel: document.getElementById('zwNivel').value,
+    priceAsPanel: document.getElementById('zwPricePanel').checked,
+  };
+}
+function zwDataRows() {
+  const hasHeader = document.getElementById('zwHeader').checked;
+  return ZW.rows.slice(hasHeader ? ZW.headerRow + 1 : ZW.headerRow);
+}
+function zwSetRows(rows, sourceName) {
+  rows = (rows || []).filter(r => Array.isArray(r) && r.some(c => String(c == null ? '' : c).trim() !== ''));
+  if (!rows.length) { showToast('No se encontraron filas en la tabla', 'error'); return; }
+  const width = Math.max.apply(null, rows.map(r => r.length));
+  ZW.rows = rows.map(r => { const x = r.slice(); while (x.length < width) x.push(''); return x; });
+  ZW.sourceName = sourceName || '';
+  const found = zwFindHeaderRow(ZW.rows);
+  ZW.headerRow = found.index;
+  document.getElementById('zwHeader').checked = found.score >= 2;
+  const header = ZW.rows[ZW.headerRow] || [];
+  ZW.mapping = header.map(h => zwGuessField(h));
+  // Sin encabezado útil: adivinar por posición/tipo (texto, luego números).
+  if (found.score < 2) {
+    const first = ZW.rows[ZW.headerRow] || [];
+    let numSeen = 0;
+    ZW.mapping = first.map(c => {
+      if (zwNum(c) == null && String(c).trim()) return 'concepto';
+      numSeen++;
+      return numSeen === 1 ? 'cantidad' : numSeen === 2 ? 'largo' : numSeen === 3 ? 'ancho' : 'ignore';
+    });
+  }
+  // Una columna por campo: si se repite, la segunda queda ignorada.
+  const seen = {};
+  ZW.mapping = ZW.mapping.map(f => {
+    if (f !== 'ignore' && seen[f]) return 'ignore';
+    seen[f] = true; return f;
+  });
+  document.getElementById('zwPreviewWrap').style.display = '';
+  zwRenderPreview();
+  document.getElementById('zwSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function zwRenderPreview() {
+  const wrap = document.getElementById('zwPreview');
+  const hasHeader = document.getElementById('zwHeader').checked;
+  const header = ZW.rows[ZW.headerRow] || [];
+  const data = zwDataRows();
+  const shown = data.slice(0, 50);
+  let html = '<table class="zw-prev"><thead><tr>';
+  ZW.mapping.forEach((f, i) => {
+    html += '<th><div style="margin-bottom:5px;">' + zwEsc(hasHeader ? (header[i] || ('Columna ' + (i + 1))) : ('Columna ' + (i + 1))) + '</div>'
+      + '<select data-zwcol="' + i + '" aria-label="Qué es esta columna">'
+      + ZW_FIELDS.map(([v, label]) => '<option value="' + v + '"' + (v === f ? ' selected' : '') + '>' + label + '</option>').join('')
+      + '</select></th>';
+  });
+  html += '</tr></thead><tbody>';
+  shown.forEach(r => {
+    html += '<tr>' + r.map(c => '<td title="' + zwEsc(c) + '">' + zwEsc(c) + '</td>').join('') + '</tr>';
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+  wrap.querySelectorAll('select[data-zwcol]').forEach(sel => {
+    sel.addEventListener('change', () => {
+      const i = Number(sel.dataset.zwcol);
+      // Un campo solo puede estar en una columna.
+      if (sel.value !== 'ignore') ZW.mapping = ZW.mapping.map((f, j) => (j !== i && f === sel.value) ? 'ignore' : f);
+      ZW.mapping[i] = sel.value;
+      zwRenderPreview();
+    });
+  });
+  const res = zwInterpret(data, ZW.mapping, zwOpts());
+  const pzas = res.paneles.reduce((s, p) => s + p.qty, 0);
+  const partes = [];
+  if (res.areas.length) partes.push(res.areas.length + ' área(s) A×B');
+  if (res.paneles.length) partes.push(pzas + ' pieza(s) de panel en ' + res.paneles.length + ' renglón(es)');
+  if (res.extras.length) partes.push(res.extras.length + ' material(es) extra');
+  const precios = Object.keys(res.preciosPanel);
+  if (precios.length) partes.push('precio $/ml nuevo para ' + precios.join(', '));
+  const st = document.getElementById('zwStatus');
+  const total = partes.length ? partes.join(' · ') : 'nada todavía — revisa el mapeo de columnas';
+  st.className = 'zw-status' + (partes.length ? '' : ' warn');
+  st.innerHTML = '<strong>' + zwEsc(ZW.sourceName || 'Tabla') + '</strong>: ' + data.length + ' renglón(es)'
+    + (data.length > shown.length ? ' (se muestran los primeros ' + shown.length + ')' : '')
+    + ' → se aplicará: <strong>' + zwEsc(total) + '</strong>'
+    + (res.omitidas ? ' · ' + res.omitidas + ' renglón(es) omitido(s) (totales o sin datos suficientes)' : '')
+    + (res.avisos.length ? '<br>' + res.avisos.map(zwEsc).join('<br>') : '');
+  document.getElementById('zwApply').disabled = !partes.length;
+}
+function zwApply() {
+  const data = zwDataRows();
+  const res = zwInterpret(data, ZW.mapping, zwOpts());
+  if (!res.areas.length && !res.paneles.length && !res.extras.length) {
+    showToast('Nada que aplicar: revisa el mapeo', 'error'); return;
+  }
+  const replace = document.getElementById('zwDest').value === 'replace';
+  if (replace && !confirm('Se reemplazarán las áreas y paneles actuales del proyecto por los de esta tabla.\nTu cliente, precios, extras y demás datos se conservan.\n\n¿Continuar?')) return;
+  if (replace) {
+    STATE.areas = [];
+    PANEL_TYPES.forEach(p => STATE.manualPaneles[p.code] = [{ largo: MANUAL_DEFL[p.code] || 3.00, qty: 0 }]);
+  }
+  nextId = STATE.areas.length ? Math.max.apply(null, STATE.areas.map(a => a.id || 0)) + 1 : 1;
+  res.areas.forEach(a => STATE.areas.push(Object.assign({ id: nextId++ }, a)));
+  res.paneles.forEach(p => {
+    if (!Array.isArray(STATE.manualPaneles[p.code])) STATE.manualPaneles[p.code] = [];
+    const rows = STATE.manualPaneles[p.code];
+    const same = rows.find(r => Math.abs((Number(r.largo) || 0) - p.largo) < 0.005 && (Number(r.qty) || 0) > 0);
+    if (same) same.qty = (Number(same.qty) || 0) + p.qty;
+    else {
+      const empty = rows.find(r => !(Number(r.qty) > 0));
+      if (empty) { empty.largo = p.largo; empty.qty = p.qty; }
+      else rows.push({ largo: p.largo, qty: p.qty });
+    }
+  });
+  extraNextId = STATE.extras.length ? Math.max.apply(null, STATE.extras.map(e => e.id || 0)) + 1 : 1;
+  res.extras.forEach(e => STATE.extras.push(Object.assign({ id: extraNextId++ }, e)));
+  Object.keys(res.preciosPanel).forEach(code => { STATE.prices[code] = res.preciosPanel[code]; });
+  if (res.paneles.length && !res.areas.length) STATE.config.areaModo = 'tabla';
+  if (res.areas.length) STATE.config.areaModo = 'area';
+  persistLocal(); markDirty();
+  renderPrices(); renderExtras(); syncAreaModoUI(); renderManualPaneles(); renderAll();
+  const pzas = res.paneles.reduce((s, p) => s + p.qty, 0);
+  showToast('✅ Tabla aplicada: ' + res.areas.length + ' área(s), ' + pzas + ' pieza(s), ' + res.extras.length + ' extra(s). Despiece y cotización recalculados.', 'success');
+  document.getElementById('zwPreviewWrap').style.display = 'none';
+  document.getElementById('zwSection').style.display = 'none';
+  ZW.rows = []; ZW.mapping = []; ZW.workbook = null;
+  const areasSec = document.getElementById('areasContainer');
+  if (areasSec) areasSec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+async function zwReadFile(file) {
+  if (!file) return;
+  const name = file.name || 'archivo';
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  try {
+    if (ext === 'xlsx' || ext === 'xls') {
+      if (typeof XLSX === 'undefined') {
+        showToast('No cargó la librería de Excel (sin internet). Guarda como .csv en Excel/ZWCAD y cárgalo, o pega la tabla.', 'error');
+        return;
+      }
+      const buf = await file.arrayBuffer();
+      ZW.workbook = XLSX.read(buf, { type: 'array' });
+      const sel = document.getElementById('zwSheet');
+      sel.innerHTML = ZW.workbook.SheetNames.map(n => '<option value="' + zwEsc(n) + '">' + zwEsc(n) + '</option>').join('');
+      document.getElementById('zwSheetWrap').style.display = ZW.workbook.SheetNames.length > 1 ? '' : 'none';
+      zwLoadSheet(ZW.workbook.SheetNames[0], name);
+    } else {
+      // .csv / .tsv / .txt / .svc (como lo escribió Alonso) = texto delimitado.
+      // ZWCAD/Excel en Windows suelen guardar en ANSI: si UTF-8 trae �, reintenta.
+      let text = await file.text();
+      if (text.includes('�')) {
+        try { text = new TextDecoder('windows-1252').decode(await file.arrayBuffer()); } catch (e) {}
+      }
+      zwSetRows(zwParseDelimited(text), name);
+    }
+  } catch (e) {
+    showToast('No se pudo leer ' + name + ': ' + e.message, 'error');
+  }
+}
+function zwLoadSheet(sheetName, sourceName) {
+  if (!ZW.workbook) return;
+  const ws = ZW.workbook.Sheets[sheetName];
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+  zwSetRows(rows, (sourceName || 'Excel') + ' · hoja ' + sheetName);
+}
+function zwInitImport() {
+  const section = document.getElementById('zwSection');
+  const open = () => {
+    section.style.display = '';
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  ['btnZwImport', 'btnZwImport2'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.addEventListener('click', open);
+  });
+  const drop = document.getElementById('zwDrop');
+  const fileInp = document.getElementById('zwFile');
+  drop.addEventListener('click', () => fileInp.click());
+  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInp.click(); } });
+  ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => { const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) zwReadFile(f); });
+  fileInp.addEventListener('change', () => { zwReadFile(fileInp.files[0]); fileInp.value = ''; });
+  document.getElementById('zwSheet').addEventListener('change', e => zwLoadSheet(e.target.value, ZW.sourceName.split(' · hoja ')[0]));
+  document.getElementById('zwReadPaste').addEventListener('click', () => {
+    const text = document.getElementById('zwPaste').value;
+    if (!text.trim()) { showToast('Pega primero la tabla en el cuadro', 'error'); return; }
+    zwSetRows(zwParseDelimited(text), 'Tabla pegada');
+  });
+  document.getElementById('zwPaste').addEventListener('paste', () => {
+    setTimeout(() => {
+      const text = document.getElementById('zwPaste').value;
+      if (text.trim()) zwSetRows(zwParseDelimited(text), 'Tabla pegada');
+    }, 30);
+  });
+  document.getElementById('zwExample').addEventListener('click', () => {
+    document.getElementById('zwPaste').value =
+      'Concepto\tCantidad\tLargo (m)\tAncho (m)\tÁrea m2\tPrecio\n' +
+      'Recámara principal\t1\t4.82\t4.20\t20.24\t\n' +
+      'Sala\t2\t5.40\t3.60\t19.44\t\n' +
+      'Panel M20\t12\t4.80\t\t\t395.09\n' +
+      'Malla fibra de vidrio\t3\t\t\t\t$850.00';
+    zwSetRows(zwParseDelimited(document.getElementById('zwPaste').value), 'Ejemplo');
+  });
+  ['zwMode', 'zwUnit', 'zwNivel', 'zwHeader', 'zwPricePanel'].forEach(id => {
+    document.getElementById(id).addEventListener('change', () => { if (ZW.rows.length) zwRenderPreview(); });
+  });
+  document.getElementById('zwApply').addEventListener('click', zwApply);
+  document.getElementById('zwCancel').addEventListener('click', () => {
+    ZW.rows = []; ZW.mapping = []; ZW.workbook = null;
+    document.getElementById('zwPaste').value = '';
+    document.getElementById('zwPreviewWrap').style.display = 'none';
+    section.style.display = 'none';
+  });
+}
+if (typeof document !== 'undefined' && document.getElementById && document.getElementById('zwSection')) zwInitImport();
+
 
 /* ============================================================
    FILE BUTTONS
