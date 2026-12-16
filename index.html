@@ -1,103 +1,43 @@
 <!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-<title>GamaSur — Herramientas</title>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
-</head>
-<body>
-
-<div class="wrap">
-
-  <!-- ═══ IDENTITY ═══ -->
-  <header class="id-header">
-    <div class="id-logo-row">
-      <div class="id-logo-box" id="logoBox" role="button" tabindex="0"
-           aria-label="Cambiar logo de Gama Sur"
-           onclick="document.getElementById('logoFile').click()"
-           onkeydown="logoKey(event)" title="Cambiar logo">
-        <img id="logoImg" class="id-logo-img" style="display:none" alt="Logo Gama Sur">
-        <span id="logoTxt">GS</span>
-      </div>
-      <input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" onchange="handleLogo(this)" aria-label="Subir imagen de logo">
-      <span class="id-sup">Francisco Javier Cab Ruiz · Gama Sur</span>
-    </div>
-    <h1 class="id-title">Gama <em>Sur</em></h1>
-    <p class="id-sub">Tu plataforma comercial. Todo en <em>un lugar</em>.</p>
-  </header>
-
-  <!-- ═══ BUSCADOR + FILTROS ═══ -->
-  <div class="toolbar">
-    <div class="search-wrap">
-      <span class="search-ico" aria-hidden="true">🔍</span>
-      <label for="searchInput" class="sr-only">Buscar herramienta</label>
-      <input type="search" id="searchInput" class="search-input"
-             placeholder="Buscar herramienta, cliente, material…"
-             autocomplete="off" oninput="onSearch(this.value)">
-      <button class="search-clear" id="searchClear" aria-label="Limpiar búsqueda" onclick="clearSearch()">✕</button>
-    </div>
-    <div class="filters" role="group" aria-label="Filtrar por categoría">
-      <button class="filter-chip active" aria-pressed="true"  onclick="setFilter('all', this)">Todas</button>
-      <button class="filter-chip"        aria-pressed="false" onclick="setFilter('comercial', this)">Comercial</button>
-      <button class="filter-chip"        aria-pressed="false" onclick="setFilter('operacion', this)">Operación</button>
-      <button class="filter-chip"        aria-pressed="false" onclick="setFilter('clientes', this)">Clientes</button>
-      <button class="filter-chip"        aria-pressed="false" onclick="setFilter('proximas', this)">Próximas</button>
-    </div>
-  </div>
-
-  <!-- ═══ GRUPOS DE HERRAMIENTAS ═══ -->
-  <main id="groups"></main>
-  <p class="no-results" id="noResults">Sin resultados. Prueba con otra palabra.</p>
-
-  <!-- ═══ ADD ═══ -->
-  <button class="add-card" onclick="openModal()">
-    <span class="add-icon" aria-hidden="true">+</span>
-    <span>Agregar acceso local</span>
-  </button>
-  <p class="add-hint">Los accesos que agregues aquí se guardan solo en este dispositivo.</p>
-
-  <!-- ═══ SLOGAN ═══ -->
-  <p class="slogan">Piensa diferente. Construye inteligente.</p>
-
-</div><!-- .wrap -->
-
-<!-- ═══ MODAL ═══ -->
-<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle" onclick="handleOverlayClick(event)">
-  <div class="modal">
-    <div class="modal-title" id="modalTitle">Nuevo acceso local</div>
-    <p class="modal-note">Se guarda solo en este navegador/dispositivo. No se comparte con otros equipos.</p>
-    <div class="field"><label for="fName">Nombre</label><input id="fName" type="text" placeholder="Ej: Calculadora de materiales"></div>
-    <div class="field"><label for="fDesc">Descripción</label><input id="fDesc" type="text" placeholder="¿Para qué sirve?"></div>
-    <div class="field"><label for="fUrl">Archivo / URL</label><input id="fUrl" type="text" placeholder="herramienta.html  ó  https://…"></div>
-    <div class="field">
-      <label for="fIcon">Ícono (emoji)</label>
-      <input id="fIcon" type="text" placeholder="📦" maxlength="4">
-    </div>
-    <div class="field">
-      <label for="fColor">Color acento</label>
-      <select id="fColor">
-        <option value="#1e3a5f">Azul marino (GamaSur)</option>
-        <option value="#0f7173">Verde azulado</option>
-        <option value="#c2622a">Naranja tierra</option>
-        <option value="#6d28d9">Morado</option>
-        <option value="#0ea5e9">Celeste</option>
-      </select>
-    </div>
-    <div class="modal-actions">
-      <button class="btn btn-ghost" onclick="closeModal()">Cancelar</button>
-      <button class="btn btn-primary" onclick="addApp()">Agregar</button>
-    </div>
-  </div>
-</div>
-
-<div id="toast" role="status" aria-live="polite"></div>
-
-<script src="app.js"></script>
-</body>
-</html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Francisco Cab</title><meta name="theme-color" content="#1e3a5f">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>:root{--paper:#f0ede6;--card:#ffffff;--ink:#1c1916;--ink-soft:#6b6760;--ink-muted:#a09c96;--line:#e0dacb;--clay:#2563eb;--clay-pale:rgba(37,99,235,.10);--radius:14px;--pill:999px}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,sans-serif;line-height:1.5;min-height:100dvh}
+.wrap{max-width:560px;margin:0 auto;padding:0 1.25rem 2.5rem}
+header{padding:2rem 0 1.2rem}
+.back{display:inline-flex;gap:.4rem;font-size:.8rem;font-weight:600;color:var(--ink-muted);text-decoration:none;margin-bottom:1.1rem}
+.kicker{font-size:.68rem;letter-spacing:.26em;text-transform:uppercase;color:var(--clay);font-weight:700}
+h1{font-family:'DM Serif Display',Georgia,serif;font-weight:600;font-size:clamp(2rem,8vw,2.7rem);line-height:1.02;letter-spacing:-.02em;margin-top:.5rem}
+h1 em{font-style:italic;color:#1e3a5f}
+.sub{font-size:.9rem;color:var(--ink-soft);margin-top:.65rem;max-width:42rem}
+nav{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.2rem 0 1.6rem}
+nav a{padding:.5rem .95rem;border:1px solid var(--line);border-radius:var(--pill);background:var(--card);color:var(--ink);text-decoration:none;font-size:.82rem;font-weight:600}
+nav a.activo{background:#1e3a5f;border-color:#1e3a5f;color:var(--card)}
+.label{font-size:.65rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-muted);margin:1.6rem 0 .8rem;display:flex;align-items:center;gap:.7rem}
+.label::after{content:'';flex:1;height:1px;background:var(--line)}
+.grid{display:grid;grid-template-columns:1fr;gap:.75rem}
+.card{display:flex;gap:1rem;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:1.15rem 1.25rem;text-decoration:none;color:inherit;position:relative;overflow:hidden}
+.card::before{content:'';position:absolute;left:0;top:0;width:4px;height:100%;background:var(--clay)}
+.card:hover{border-color:var(--clay)}
+.icon{width:48px;height:48px;border-radius:12px;background:var(--clay-pale);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.icon svg{width:24px;height:24px}
+.info{flex:1;min-width:0}
+.name{font-family:'DM Serif Display',Georgia,serif;font-weight:600;font-size:1.12rem;line-height:1.2}
+.name em{font-style:italic;color:var(--clay)}
+.desc{font-size:.82rem;color:var(--ink-soft);margin-top:.25rem}
+.badge{font-size:.58rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:.25rem .6rem;border-radius:var(--pill);background:var(--clay-pale);color:var(--clay);flex-shrink:0}
+.arrow{color:var(--ink-muted);font-size:1.2rem}
+.soon{opacity:.75}
+.note{background:var(--card);border:1px dashed var(--line);border-radius:var(--radius);padding:1rem 1.15rem;font-size:.85rem;color:var(--ink-soft)}
+footer{text-align:center;font-family:'DM Serif Display',Georgia,serif;font-style:italic;color:var(--ink-muted);padding:2rem 0 0}
+@media(min-width:700px){.wrap{max-width:900px;padding:0 2rem 3rem}.grid{grid-template-columns:1fr 1fr}h1{font-size:3.2rem}}
+@media(min-width:1100px){.wrap{max-width:1240px}body{font-size:17px}.grid{grid-template-columns:repeat(3,1fr)}h1{font-size:3.8rem}.sub{font-size:1rem}}
+</style></head><body><div class="wrap">
+<header>
+<div class="kicker">Francisco Cab</div><h1>Francisco <em>Cab</em></h1><p class="sub">Su espacio completo: hogar y negocios en un solo lugar.</p>
+<nav aria-label="Francisco Cab"><a href="index.html" class="activo">Inicio</a><a href="negocios.html">Negocios</a><a href="casa.html">Casa</a></nav></header>
+<p class="label">Categorías</p><div class="grid"><a class="card" href="negocios.html"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg></div><div class="info"><div class="name"><em>Negocios</em></div><div class="desc">Gama Sur, Cuantificador Makros y control de negocios</div></div><span class="arrow">›</span></a><a class="card" href="casa.html"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div><div class="info"><div class="name"><em>Casa</em></div><div class="desc">App del hogar: calendario y pendientes familiar</div></div><span class="arrow">›</span></a></div><p class="label">Lo que sigue</p><div class="note">Espacio listo para crecer por categorías. Aquí se irán sumando las herramientas y controles que Francisco Cab necesite, sin datos de ejemplo inventados.</div>
+<footer>Francisco <em>Cab</em></footer></div></body></html>
