@@ -822,6 +822,20 @@ function calcular(){
     pesoTotal: viajes.length ? Math.round(viajes.reduce((s,v)=>s+v.pesoTotal,0)) : 0,
     sinColocar: rest.length,
   };
+  publicarFlete();
+}
+
+/* Publica el costo flete total para el Cuantificador (sobrescribe lo anterior).
+   localStorage gamasur_flete (mismo origen) + Firebase gamasur/flete. */
+function publicarFlete(){
+  if(!lastReport) return;
+  const payload = { ts: Date.now(), source:'cubicaje',
+    total: lastReport.totalCosto, viajes: lastReport.ids.length,
+    piezas: lastReport.totalPzas, peso: lastReport.pesoTotal };
+  try{ localStorage.setItem('gamasur_flete', JSON.stringify(payload)); }catch(e){}
+  if(typeof fireDbLog !== 'undefined' && fireDbLog){
+    try{ fireDbLog.ref('gamasur/flete').set(payload).catch(()=>{}); }catch(e){}
+  }
 }
 
 /* ============================================================
@@ -1726,7 +1740,7 @@ async function exportarReportePDF(){
 </script>
 <div id="reportPDF"></div>
 <script type="application/json" id="gs-notas">
-{"version":"2026-12-18","ultimoCambio":"Medidas de vehículos desbloqueables; lo último sobrescribe en localStorage gamasur_vehiculos y persiste al recargar. Despiece vacío sobrescribe medidas (sin paneles ocultos).","historial":["2026-12-18 vehículos editables con candado, despiece sobrescribe"],"ordenes":"Sobrescribir, no clonar. No cambiar diseño aprobado.","arquitectura":"HTML único; despiece gamasur_despiece + Firebase gamasur/despiece; vehículos gamasur_vehiculos","pendientes":["Login antes de uso público real"],"riesgos":["Firebase sin login"]}
+{"version":"2026-12-18","ultimoCambio":"2026-12-18 · Publica costo flete total a gamasur_flete + Firebase gamasur/flete para el Cuantificador. Medidas de vehículos desbloqueables; lo último sobrescribe en localStorage gamasur_vehiculos y persiste al recargar. Despiece vacío sobrescribe medidas (sin paneles ocultos).","historial":["2026-12-18 vehículos editables con candado, despiece sobrescribe"],"ordenes":"Sobrescribir, no clonar. No cambiar diseño aprobado.","arquitectura":"HTML único; despiece gamasur_despiece + Firebase gamasur/despiece; vehículos gamasur_vehiculos","pendientes":["Login antes de uso público real"],"riesgos":["Firebase sin login"]}
 </script>
 </body>
 </html>

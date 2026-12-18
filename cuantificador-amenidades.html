@@ -956,17 +956,6 @@
         <div class="body">
           <div class="field"><label>Razón social / Nombre</label>
             <input type="text" id="emisorNombre" value="FRANCISCO JAVIER CAB RUIZ"></div>
-          <div class="field-row">
-            <div class="field"><label>RFC</label>
-              <input type="text" id="emisorRFC" value="CARF8110049V7" class="code"></div>
-            <div class="field"><label>Régimen fiscal</label>
-              <select id="emisorRegimen">
-                <option value="612">612 · Actividades Empresariales</option>
-                <option value="626" selected>626 · RESICO Personas Físicas</option>
-                <option value="605">605 · Sueldos y Salarios</option>
-                <option value="606">606 · Arrendamiento</option>
-              </select></div>
-          </div>
           <div class="field"><label>Dirección fiscal</label>
             <input type="text" id="emisorDireccion" value="CALLE ARROYO SAN, #305 COL. LA SIERRA, TEAPA, TABASCO"></div>
           <div class="field-row">
@@ -1042,15 +1031,6 @@
             <span style="font-size:10px;color:var(--ink-mute);">La utilidad se incluye en el P.U. · el cliente NO la ve</span>
           </div>
         </div>
-        <details style="margin-top:10px;">
-          <summary style="cursor:pointer;font-size:10px;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink-soft);font-weight:600;padding:6px 0;border-top:1px dashed var(--blue-200);">⚙ Ajuste manual de utilidad y descuento</summary>
-          <div class="utility-mode" style="margin-top:8px;">
-            <div class="field"><label>Utilidad aplicada (%) — embebida en P.U.</label>
-              <input type="number" id="utilidadPct" step="0.01" min="0" max="100" value="0"></div>
-            <div class="field"><label>Descuento sobre subtotal (%)</label>
-              <input type="number" id="descuentoPct" step="0.01" min="0" max="100" value="0"></div>
-          </div>
-        </details>
         <div class="toggle-row" style="margin-top:7px;">
           <div class="toggle on" id="ivaToggle"></div>
           <span class="toggle-label">Trasladar IVA 16%</span>
@@ -1221,8 +1201,13 @@
       <h2>Costos operativos y vigencia</h2>
       <div class="body">
         <div class="field-row-3">
-          <div class="field"><label>Costo maniobra ($ MXN)</label>
-            <input type="number" id="laborCost" value="36500" step="100"></div>
+          <div class="field"><label>Costo flete / maniobra ($ MXN)</label>
+            <input type="number" id="laborCost" value="36500" step="100">
+            <div id="fleteFuenteInfo" style="font-size:11px;margin-top:5px;line-height:1.45;"></div>
+            <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="ghost" id="btnFleteManual">✏ Modificar manualmente</button>
+              <button type="button" class="ghost" id="btnFleteCubicaje" style="display:none;">🚚 Volver al precio del cubicaje</button>
+            </div></div>
           <div class="field"><label>Anticipo solicitado (%)</label>
             <input type="number" id="anticipoPct" value="100" step="1" min="0" max="100"></div>
           <div class="field"><label>Vigencia de cotización</label>
@@ -1281,7 +1266,10 @@
 
   <div class="tab-panel" id="panel-cotizacion">
     <div class="doc-toolbar">
-      <div class="title">Cotización <span class="docnum-display" id="cotNumDisplay"></span></div>
+      <div class="title">Cotización <span class="docnum-display" id="cotNumDisplay"></span>
+        <input type="text" id="cotNumInput" title="Modificar número de cotización"
+          style="width:150px;margin-left:8px;padding:4px 7px;border:1px solid var(--blue-200);border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;">
+      </div>
       <div style="display:flex;align-items:center;gap:14px;">
         <span class="toggle-row" style="padding:0;gap:8px;">
           <span class="toggle" id="descToggle" onclick="toggleDescuento()" title="Aplicar descuento %"></span>
@@ -1293,6 +1281,15 @@
         </span>
         <button class="print" id="printCot">🖨 Imprimir / PDF</button>
       </div>
+    </div>
+    <div class="no-print" style="display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:8px 12px;border:1px solid var(--blue-200);border-radius:10px;background:#fff;">
+      <span class="toggle" id="fleteUtilToggle" onclick="toggleFleteUtil()" title="Sumar un % de utilidad sobre el flete"></span>
+      <span class="toggle-label">Utilidad de flete</span>
+      <input type="number" id="fleteUtilPctInline" step="0.5" min="0" max="100" value="0"
+             oninput="setFleteUtilPct(this.value)"
+             style="width:64px;padding:4px 6px;border:1px solid var(--blue-200);border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12px;text-align:right;display:none;">
+      <span id="fleteUtilPctSign" style="font-size:13px;font-weight:700;color:var(--ink-soft);display:none;">%</span>
+      <span style="font-size:11px;color:var(--ink-mute);">Suma sobre el flete · en la cotización solo se ve el resultado, no el %</span>
     </div>
     <div id="utilidadInterna" class="no-print" style="margin:0 0 12px;padding:12px 14px;border:2px dashed #b45309;border-radius:10px;background:#fffbeb;color:#78350f;font-size:13px;"></div>
     <div class="document" id="cotizacionDoc"></div>
@@ -1364,13 +1361,15 @@ const STATE = {
   customers: [],
   config: {
     utilidadPct: 0, descuentoPct: 0, descuentoOn: false, laborCost: 36500,
+    fleteModo: 'cubicaje', fleteCubicaje: null,
+    fleteUtilOn: false, fleteUtilPct: 0,
     anticipoPct: 100, iva: true, vigencia: null,
     compactView: false, areaModo: 'area',
   },
   manualPaneles: {},
   emisor: {
     nombre: 'FRANCISCO JAVIER CAB RUIZ',
-    rfc: 'CARF8110049V7', regimen: '626',
+    rfc: '', regimen: '',
     direccion: 'CALLE ARROYO SAN, #305 COL. LA SIERRA, TEAPA, TABASCO',
     tel: '9932510738', mail: '',
   },
@@ -1658,8 +1657,15 @@ function computeFinancials() {
   const descuentoPct = STATE.config.descuentoOn ? (Number(STATE.config.descuentoPct) || 0) : 0;
   const descuentoMonto = subtotalConUtilidad * (descuentoPct / 100);
   const subtotalCliente = subtotalConUtilidad - descuentoMonto;
-  // Maniobra se suma DESPUÉS (desglose separado, cliente sí lo ve)
-  const labor = Number(STATE.config.laborCost) || 0;
+  // Flete/maniobra: enlazado al Cubicaje o manual ignorando cubicaje.
+  const fc = STATE.config.fleteCubicaje;
+  const fleteEnlazado = STATE.config.fleteModo !== 'manual' && fc && isFinite(Number(fc.total));
+  const laborBase = fleteEnlazado ? Number(fc.total) : (Number(STATE.config.laborCost) || 0);
+  const fleteFuente = fleteEnlazado ? 'cubicaje' : 'manual';
+  // Utilidad de flete: % que SUMA sobre el flete; cliente solo ve el resultado.
+  const fleteUtilPct = STATE.config.fleteUtilOn ? (Number(STATE.config.fleteUtilPct) || 0) : 0;
+  const fleteUtilMonto = laborBase * (fleteUtilPct / 100);
+  const labor = laborBase + fleteUtilMonto;
   const baseFinal = subtotalCliente + labor;
   // IVA sobre (materiales con utilidad + maniobra)
   const iva = (STATE.config.iva !== false) ? baseFinal * 0.16 : 0;
@@ -1668,6 +1674,7 @@ function computeFinancials() {
     groups, subtotalPaneles, subtotalExtras, subtotalMateriales,
     labor, utilidadPct, utilidadMonto, subtotalConUtilidad,
     descuentoPct, descuentoMonto, subtotalCliente, baseFinal, iva, total,
+    laborBase, fleteFuente, fleteUtilPct, fleteUtilMonto,
   };
 }
 
@@ -2840,7 +2847,7 @@ function renderNovidesa() {
     <div style="font-size:10px;color:var(--ink-soft);line-height:1.6;border-top:1px solid var(--blue-200);padding-top:10px;margin-top:10px;">
       <strong style="color:var(--blue-deep);">Especificaciones:</strong> Panel MAKROS II de entrepiso aislante. Densidad 20 kg/m³. Ancho fijo 60 cm. Largo a medida exacta del claro.<br>
       <strong style="color:var(--blue-deep);">Solicitud:</strong> Favor de cotizar fabricación y entrega. Confirmar tiempos.<br>
-      <strong style="color:var(--blue-deep);">${STATE.emisor.nombre}</strong> · RFC ${STATE.emisor.rfc} · Tel ${STATE.emisor.tel}
+      <strong style="color:var(--blue-deep);">${STATE.emisor.nombre}</strong> · Tel ${STATE.emisor.tel}
     </div>
   `;
 }
@@ -3169,21 +3176,57 @@ function renderCotizacion() {
   const ui = document.getElementById('utilidadInterna');
   if (ui) {
     const preset = (STATE.presets || []).find(p => p.id === STATE.activePresetId);
-    const neta = f.utilidadMonto - f.descuentoMonto;
-    ui.innerHTML = '<strong>🔒 Interno — no se imprime ni lo ve el cliente</strong><br>'
-      + 'Preset: <strong>' + zwEsc(preset ? preset.nombre : 'manual / sin preset') + '</strong>'
-      + ' · Utilidad aplicada: <strong>' + fmtNum(f.utilidadPct, 2) + ' %</strong>'
-      + ' sobre materiales ' + fmtMoney(f.subtotalMateriales)
-      + ' (paneles ' + fmtMoney(f.subtotalPaneles) + ' + extras ' + fmtMoney(f.subtotalExtras) + ')'
-      + '<br>Utilidad en dinero: <strong>' + fmtMoney(f.utilidadMonto) + '</strong>'
-      + (f.descuentoMonto > 0 ? ' · Descuento: -' + fmtMoney(f.descuentoMonto) + ' (' + fmtNum(f.descuentoPct, 2) + '%) · Utilidad neta: <strong>' + fmtMoney(neta) + '</strong>' : '')
-      + ' · Subtotal con utilidad: ' + fmtMoney(f.subtotalConUtilidad)
-      + ' · Maniobra: ' + fmtMoney(f.labor) + ' · Total cliente: <strong>' + fmtMoney(f.total) + '</strong>';
+    const neta = f.utilidadMonto - f.descuentoMonto + f.fleteUtilMonto;
+    const fc = STATE.config.fleteCubicaje;
+    const fuenteTxt = f.fleteFuente === 'cubicaje'
+      ? 'del Cubicaje' + (fc && fc.viajes ? ' (' + fc.viajes + ' viajes · ' + Number(fc.piezas||0).toLocaleString('es-MX') + ' piezas)' : '')
+      : 'manual, ignorando el cubicaje' + (fc && isFinite(Number(fc.total)) ? ' (cubicaje: ' + fmtMoney(fc.total) + ')' : '');
+    // Dona de composicion bruta: el descuento se muestra y se resta aparte.
+    const seg = [
+      ['Material', f.subtotalMateriales, '#2563eb'],
+      ['Utilidad material', f.utilidadMonto, '#16a34a'],
+      ['Flete', f.laborBase, '#f59e0b'],
+    ];
+    if (f.fleteUtilMonto > 0) seg.push(['Utilidad de flete', f.fleteUtilMonto, '#84cc16']);
+    if (f.iva > 0) seg.push(['IVA', f.iva, '#64748b']);
+    if (f.descuentoMonto > 0) seg.push(['Descuento (se resta)', f.descuentoMonto, '#dc2626']);
+    const segTot = seg.reduce((s,x)=>s+Math.max(0,x[1]),0) || 1;
+    let acc = 0; const R = 52, CIRC = 2*Math.PI*R;
+    const arcs = seg.filter(x=>x[1]>0).map(x=>{
+      const frac = x[1]/segTot, dash = frac*CIRC, off = -acc*CIRC; acc += frac;
+      return '<circle cx="70" cy="70" r="'+R+'" fill="none" stroke="'+x[2]+'" stroke-width="26"'
+        + ' stroke-dasharray="'+dash.toFixed(2)+' '+(CIRC-dash).toFixed(2)+'"'
+        + ' stroke-dashoffset="'+off.toFixed(2)+'" transform="rotate(-90 70 70)"><title>'
+        + zwEsc(x[0])+' '+fmtMoney(x[1])+'</title></circle>';
+    }).join('');
+    const legend = seg.map(x=>'<div style="display:flex;gap:7px;align-items:center;margin:2px 0;">'
+      + '<span style="width:11px;height:11px;border-radius:3px;background:'+x[2]+';flex:none;"></span>'
+      + '<span style="flex:1;">'+zwEsc(x[0])+'</span><strong>'+fmtMoney(x[1])+'</strong>'
+      + '<span style="color:#92400e;min-width:52px;text-align:right;">'+fmtNum(x[1]/segTot*100,1)+'%</span></div>').join('');
+    ui.innerHTML = '<strong>🔒 Interno — no se imprime ni lo ve el cliente</strong>'
+      + '<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-top:8px;">'
+      + '<svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label="Gráfica de composición">' + arcs
+      + '<text x="70" y="66" text-anchor="middle" font-size="10" fill="#92400e">TOTAL</text>'
+      + '<text x="70" y="82" text-anchor="middle" font-size="12" font-weight="700" fill="#78350f">' + fmtMoney(f.total) + '</text></svg>'
+      + '<div style="flex:1;min-width:240px;">' + legend
+      + '<div style="font-size:11px;margin-top:5px;">La dona es la composición bruta; el descuento se resta del subtotal.</div></div></div>'
+      + '<div style="margin-top:9px;line-height:1.65;">'
+      + 'Material base: <strong>' + fmtMoney(f.subtotalMateriales) + '</strong> (paneles ' + fmtMoney(f.subtotalPaneles) + ' + extras ' + fmtMoney(f.subtotalExtras) + ')<br>'
+      + '+ Utilidad del preset <strong>' + zwEsc(preset ? preset.nombre : 'sin preset') + '</strong>: ' + fmtNum(f.utilidadPct,2) + ' % = <strong>' + fmtMoney(f.utilidadMonto) + '</strong> (embebida en el P.U.)<br>'
+      + (f.descuentoMonto > 0 ? '− Descuento ' + fmtNum(f.descuentoPct,2) + ' % = <strong>−' + fmtMoney(f.descuentoMonto) + '</strong><br>' : '')
+      + '+ Flete ' + fuenteTxt + ': <strong>' + fmtMoney(f.laborBase) + '</strong><br>'
+      + (f.fleteUtilMonto > 0 ? '+ Utilidad de flete ' + fmtNum(f.fleteUtilPct,2) + ' % = <strong>' + fmtMoney(f.fleteUtilMonto) + '</strong> · flete en cotización: ' + fmtMoney(f.labor) + '<br>' : '')
+      + '= Base: ' + fmtMoney(f.baseFinal) + (f.iva > 0 ? ' + IVA 16 % ' + fmtMoney(f.iva) : ' sin IVA')
+      + ' = Total cliente: <strong>' + fmtMoney(f.total) + '</strong><br>'
+      + 'Utilidad total neta: <strong>' + fmtMoney(neta) + '</strong> (material − descuento + utilidad de flete)'
+      + '</div>';
   }
   const docNum = STATE.docNumbers.cot || 'COT-0000';
   const fechaHoy = new Date().toLocaleDateString('es-MX', { day:'2-digit', month:'long', year:'numeric' });
   const cotDisp = document.getElementById('cotNumDisplay');
   if (cotDisp) cotDisp.textContent = '· ' + docNum;
+  const cotInp = document.getElementById('cotNumInput');
+  if (cotInp && document.activeElement !== cotInp) cotInp.value = docNum;
 
   let lineas = '';
   // Precio cliente = precio de compra con utilidad ya incluida (margen oculto)
@@ -3242,7 +3285,6 @@ function renderCotizacion() {
       <div class="emisor">
         <div class="name">${STATE.emisor.nombre}</div>
         <div class="role">Arquitecto · Sistema MAKROS Novidesa</div>
-        RFC: <strong>${STATE.emisor.rfc}</strong> · Régimen ${STATE.emisor.regimen} · ${REGIMENES[STATE.emisor.regimen]||''}<br>
         ${STATE.emisor.direccion}<br>
         ${STATE.emisor.tel ? 'Tel: ' + STATE.emisor.tel : ''} ${STATE.emisor.mail ? '· ' + STATE.emisor.mail : ''}
       </div>
@@ -3304,7 +3346,7 @@ function renderCotizacion() {
       </div>
     </div>
     <div class="doc-footer">
-      <strong>${STATE.emisor.nombre}</strong> — Arquitecto · RFC ${STATE.emisor.rfc}<br>
+      <strong>${STATE.emisor.nombre}</strong> — Arquitecto<br>
       Documento <strong>${docNum}</strong> · generado el ${fechaHoy} · documento trazable.<br>
       Para emisión de CFDI fiscal solicite los datos de facturación al emisor.
     </div>
@@ -3376,8 +3418,6 @@ function renderPrefactura() {
       <div class="emisor">
         <div class="name">${STATE.emisor.nombre}</div>
         <div class="role">Arquitecto · Sistema MAKROS Novidesa</div>
-        RFC: <strong>${STATE.emisor.rfc}</strong><br>
-        Régimen ${STATE.emisor.regimen} · ${REGIMENES[STATE.emisor.regimen]||''}<br>
         ${STATE.emisor.direccion}<br>
         ${STATE.emisor.tel ? 'Tel: ' + STATE.emisor.tel : ''} ${STATE.emisor.mail ? '· ' + STATE.emisor.mail : ''}
       </div>
@@ -3441,7 +3481,7 @@ function renderPrefactura() {
     </div>
     <div class="doc-footer">
       <div class="nofiscal">DOCUMENTO SIN VALOR FISCAL</div>
-      <strong>${STATE.emisor.nombre}</strong> — RFC ${STATE.emisor.rfc} · Régimen ${STATE.emisor.regimen}<br>
+      <strong>${STATE.emisor.nombre}</strong><br>
       Documento <strong>${docNum}</strong> · trazable. Esta prefactura es un documento previo de control comercial.<br>
       <strong>No sustituye al CFDI</strong>; el comprobante fiscal se emite tras confirmar la operación. Generado el ${fechaHoy}.
     </div>
@@ -3569,8 +3609,6 @@ function bindInput(id, target) {
   });
 }
 bindInput('emisorNombre',    v => STATE.emisor.nombre = v);
-bindInput('emisorRFC',       v => STATE.emisor.rfc = v);
-bindInput('emisorRegimen',   v => STATE.emisor.regimen = v);
 bindInput('emisorDireccion', v => STATE.emisor.direccion = v);
 bindInput('emisorTel',       v => STATE.emisor.tel = v);
 bindInput('emisorMail',      v => STATE.emisor.mail = v);
@@ -3585,12 +3623,18 @@ bindInput('entregaDireccion', v => STATE.cliente.entregaDireccion = v);
 bindInput('entregaMunicipio', v => STATE.cliente.entregaMunicipio = v);
 bindInput('entregaEstado',    v => STATE.cliente.entregaEstado = v);
 bindInput('entregaCP',        v => STATE.cliente.entregaCP = v);
-bindInput('utilidadPct',  v => { STATE.config.utilidadPct = v; STATE.activePresetId = null; renderPresets(); });
-bindInput('descuentoPct', v => { STATE.config.descuentoPct = v; if ((Number(v)||0) > 0) STATE.config.descuentoOn = true; syncDescuentoUI(); });
-bindInput('laborCost',    v => STATE.config.laborCost = v);
+bindInput('laborCost',    v => { STATE.config.laborCost = v; if (STATE.config.fleteModo !== 'manual') STATE.config.fleteModo = 'manual'; syncFleteUI(); });
 bindInput('anticipoPct',  v => STATE.config.anticipoPct = v);
 bindInput('vigenciaFecha',v => STATE.config.vigencia = v);
 
+document.getElementById('btnFleteManual').addEventListener('click', () => setFleteModo('manual'));
+document.getElementById('btnFleteCubicaje').addEventListener('click', () => setFleteModo('cubicaje'));
+document.getElementById('cotNumInput').addEventListener('change', e => {
+  const v = e.target.value.trim();
+  if (!v) { e.target.value = STATE.docNumbers.cot || ''; return; }
+  STATE.docNumbers.cot = v;
+  persistLocal(); markDirty(); renderHistory(); renderCotizacion(); renderNovidesa();
+});
 document.getElementById('ivaToggle').addEventListener('click', () => {
   STATE.config.iva = !(STATE.config.iva !== false);
   document.getElementById('ivaToggle').classList.toggle('on', STATE.config.iva);
@@ -3606,8 +3650,6 @@ function syncDescuentoUI() {
   if (t) t.classList.toggle('on', on);
   if (inp) { inp.style.display = on ? '' : 'none'; inp.value = Number(STATE.config.descuentoPct) || 0; }
   if (sign) sign.style.display = on ? '' : 'none';
-  const det = document.getElementById('descuentoPct'); // input avanzado en pestaña General
-  if (det) det.value = Number(STATE.config.descuentoPct) || 0;
 }
 function toggleDescuento() {
   STATE.config.descuentoOn = !STATE.config.descuentoOn;
@@ -3619,17 +3661,82 @@ function setDescuentoPct(v) {
   persistLocal(); markDirty(); renderDocsOnly();
 }
 
+/* ── Flete: enlazado al Cubicaje o manual ignorando cubicaje ── */
+function syncFleteUI() {
+  const inp = document.getElementById('laborCost');
+  const info = document.getElementById('fleteFuenteInfo');
+  const bMan = document.getElementById('btnFleteManual');
+  const bCub = document.getElementById('btnFleteCubicaje');
+  const fc = STATE.config.fleteCubicaje;
+  const enlazado = STATE.config.fleteModo !== 'manual' && fc && isFinite(Number(fc.total));
+  if (inp) {
+    inp.value = enlazado ? Number(fc.total) : (Number(STATE.config.laborCost) || 0);
+    inp.readOnly = !!enlazado;
+    inp.style.background = enlazado ? '#eff6ff' : '';
+    inp.title = enlazado ? 'Precio enlazado del Cubicaje' : 'Precio manual';
+  }
+  if (info) info.innerHTML = enlazado
+    ? '🚚 <strong>Precio del Cubicaje</strong>: ' + fmtMoney(fc.total)
+      + (fc.viajes ? ' · ' + fc.viajes + ' viajes · ' + Number(fc.piezas||0).toLocaleString('es-MX') + ' piezas' : '')
+      + '<br>Se actualiza solo al calcular en el Cubicaje.'
+    : (STATE.config.fleteModo === 'manual'
+      ? '✏ <strong>Precio manual</strong> — ignora el cubicaje.'
+        + (fc && isFinite(Number(fc.total)) ? '<br>Registro del cubicaje: ' + fmtMoney(fc.total) + (fc.viajes ? ' · ' + fc.viajes + ' viajes' : '') : '')
+      : '🚚 Esperando el cálculo del Cubicaje; mientras tanto se usa el precio capturado.');
+  if (bMan) bMan.style.display = enlazado ? '' : 'none';
+  if (bCub) bCub.style.display = (STATE.config.fleteModo === 'manual' && fc && isFinite(Number(fc.total))) ? '' : 'none';
+}
+function setFleteModo(modo) {
+  if (modo === 'manual' && STATE.config.fleteModo !== 'manual') {
+    const fc = STATE.config.fleteCubicaje;
+    if (fc && isFinite(Number(fc.total))) STATE.config.laborCost = Number(fc.total); // parte del precio del cubicaje
+  }
+  STATE.config.fleteModo = modo;
+  syncFleteUI(); persistLocal(); markDirty(); renderDocsOnly();
+  const inp = document.getElementById('laborCost');
+  if (modo === 'manual' && inp) { inp.focus(); inp.select(); }
+}
+function aplicarFleteCubicaje(payload) {
+  if (!payload || !isFinite(Number(payload.total))) return;
+  const prev = STATE.config.fleteCubicaje;
+  if (prev && (payload.ts||0) && (prev.ts||0) && payload.ts <= prev.ts
+      && Number(prev.total) === Number(payload.total)) return;
+  STATE.config.fleteCubicaje = { total: Number(payload.total), viajes: payload.viajes||0,
+    piezas: payload.piezas||0, peso: payload.peso||0, ts: payload.ts||Date.now() };
+  syncFleteUI(); persistLocal(); renderDocsOnly();
+}
+function leerFleteCubicajeLocal() {
+  try { const raw = localStorage.getItem('gamasur_flete'); if (raw) aplicarFleteCubicaje(JSON.parse(raw)); } catch(e){}
+}
+window.addEventListener('storage', e => {
+  if (e.key === 'gamasur_flete' && e.newValue) { try { aplicarFleteCubicaje(JSON.parse(e.newValue)); } catch(err){} }
+});
+/* ── Utilidad de flete (suma %, cliente solo ve el resultado) ── */
+function syncFleteUtilUI() {
+  const on = !!STATE.config.fleteUtilOn;
+  const t = document.getElementById('fleteUtilToggle');
+  const inp = document.getElementById('fleteUtilPctInline');
+  const sign = document.getElementById('fleteUtilPctSign');
+  if (t) t.classList.toggle('on', on);
+  if (inp) { inp.style.display = on ? '' : 'none'; if (document.activeElement !== inp) inp.value = Number(STATE.config.fleteUtilPct) || 0; }
+  if (sign) sign.style.display = on ? '' : 'none';
+}
+function toggleFleteUtil() {
+  STATE.config.fleteUtilOn = !STATE.config.fleteUtilOn;
+  syncFleteUtilUI(); persistLocal(); markDirty(); renderDocsOnly();
+}
+function setFleteUtilPct(v) {
+  STATE.config.fleteUtilPct = Math.max(0, Math.min(100, Number(v) || 0));
+  persistLocal(); markDirty(); renderDocsOnly();
+}
+
 function syncInputsFromState() {
   document.getElementById('emisorNombre').value = STATE.emisor.nombre;
-  document.getElementById('emisorRFC').value = STATE.emisor.rfc;
-  document.getElementById('emisorRegimen').value = STATE.emisor.regimen;
   document.getElementById('emisorDireccion').value = STATE.emisor.direccion;
   document.getElementById('emisorTel').value = STATE.emisor.tel;
   document.getElementById('emisorMail').value = STATE.emisor.mail;
   syncClienteInputs();
-  document.getElementById('utilidadPct').value = STATE.config.utilidadPct;
-  document.getElementById('descuentoPct').value = STATE.config.descuentoPct;
-  document.getElementById('laborCost').value = STATE.config.laborCost;
+  syncFleteUI(); syncFleteUtilUI();
   document.getElementById('anticipoPct').value = STATE.config.anticipoPct;
   document.getElementById('vigenciaFecha').value = STATE.config.vigencia;
   document.getElementById('ivaToggle').classList.toggle('on', STATE.config.iva);
@@ -4255,12 +4362,14 @@ function initFirebase(){
       applyingRemote=false;
     });
     fireDb.ref('gamasur/logo').on('value', snap=>{ const v=snap.val(); if(!v) return; try{ localStorage.setItem(LOGO_KEY,v); }catch(e){} applyGlobalLogo(v); });
+    fireDb.ref('gamasur/flete').on('value', snap=>{ const v=snap.val(); if(v) aplicarFleteCubicaje(v); });
     // Sube lo local si la nube está vacía
     fireDb.ref('gamasur/cuantificador').once('value').then(s=>{ if(!s.val()){ fireDb.ref('gamasur/cuantificador').set(STATE).catch(()=>{}); } });
   }catch(e){ console.warn('Firebase init:', e); }
 }
 // Logo global tiene prioridad sobre el LOGO_B64 embebido
 try{ const _gl=localStorage.getItem(LOGO_KEY); if(_gl) applyGlobalLogo(_gl); }catch(e){}
+leerFleteCubicajeLocal();
 initFirebase();
 
 if (!('showSaveFilePicker' in window)) {
@@ -4272,7 +4381,7 @@ if (!('showSaveFilePicker' in window)) {
 
 </script>
 <script type="application/json" id="gs-notas">
-{"version":"v9","ultimoCambio":"2026-12-18 · Sobrescribir no clonar: importar tabla resetea todos los paneles y extras; precios solo visibles desde Gestor (venta sin IVA) con % de preset encima; utilidad interna en Cotización no imprimible; vigencia nunca vencida; merge de estado y sello _ts","historial":["v9 2026-12-18 sobrescribir/importar reset, precios Gestor, utilidad interna","v8 tabla ZWCAD/Excel, sync Firebase, despiece a Logística 3D"],"ordenes":"No cambiar diseño de formatos/PDF. Datos registrados sagrados. Importar sobrescribe paneles. Precios se editan solo en Gestor. Utilidad interna nunca en PDF.","arquitectura":"HTML único; STATE en localStorage cuantif_makros_v8 + Firebase gamasur/cuantificador; despiece gamasur_despiece + gamasur/despiece; precios gamasur_data + gamasur/db","pendientes":["Login antes de uso público real","Resumen Ejecutivo Modo Tabla ya incluido en aggregateAll"],"riesgos":["Firebase sin login: quien tenga el link ve/edita","Áreas y tabla manual se suman: importar resetea ambas"]}
+{"version":"v10","ultimoCambio":"2026-12-18 · Flete enlazado del Cubicaje (gamasur_flete + Firebase gamasur/flete) o manual ignorando cubicaje; utilidad de flete % que suma, cliente solo ve resultado; dona interna material/utilidad/flete/IVA/descuento; numero de cotizacion editable; RFC/RESICO emisor fuera de documentos; sin ajuste manual en General. Sobrescribir no clonar: importar tabla resetea todos los paneles y extras; precios solo visibles desde Gestor (venta sin IVA) con % de preset encima; utilidad interna en Cotización no imprimible; vigencia nunca vencida; merge de estado y sello _ts","historial":["v9 2026-12-18 sobrescribir/importar reset, precios Gestor, utilidad interna","v8 tabla ZWCAD/Excel, sync Firebase, despiece a Logística 3D"],"ordenes":"No cambiar diseño de formatos/PDF. Datos registrados sagrados. Importar sobrescribe paneles. Precios se editan solo en Gestor. Utilidad interna nunca en PDF.","arquitectura":"HTML único; STATE en localStorage cuantif_makros_v8 + Firebase gamasur/cuantificador; despiece gamasur_despiece + gamasur/despiece; precios gamasur_data + gamasur/db","pendientes":["Login antes de uso público real","Resumen Ejecutivo Modo Tabla ya incluido en aggregateAll"],"riesgos":["Firebase sin login: quien tenga el link ve/edita","Áreas y tabla manual se suman: importar resetea ambas"]}
 </script>
 </body>
 </html>
