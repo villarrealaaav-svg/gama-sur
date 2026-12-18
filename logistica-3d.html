@@ -276,7 +276,7 @@ body.printing-report #reportPDF{display:block!important}
 
   <div class="sec">
     <div class="st">Orden de carga</div>
-    <select id="est" style="width:100%;background:var(--bg);border:1px solid var(--bdr);
+    <select id="est" onchange="publicarCubicajeConfig();autoCalcular()" style="width:100%;background:var(--bg);border:1px solid var(--bdr);
       color:var(--ink);padding:5px 7px;border-radius:3px;font-family:'JetBrains Mono',monospace;font-size:11px">
       <option value="L">Más largo primero → base (recomendado)</option>
       <option value="G">Más grueso primero</option>
@@ -451,8 +451,7 @@ function saveVeh(){
   VEH_FIELDS.forEach(([id,k,f])=>{ const el=document.getElementById(id);
     const n=parseFloat(el&&el.value); if(isFinite(n)&&n>0) VEH[k][f]=n; });
   try{ localStorage.setItem(VEH_KEY, JSON.stringify(VEH)); }catch(e){}
-  syncVehInputs();
-  try{ calcular(); }catch(e){}
+  syncVehInputs(); publicarCubicajeConfig(); autoCalcular();
 }
 document.addEventListener('input', e=>{
   if(vehUnlocked && VEH_FIELDS.some(([id])=>id===e.target.id)) saveVeh();
@@ -464,6 +463,8 @@ const RW={R:.52,G:.32};
    Estructura: { 'M16': [{largo:3.00, qty:5}, {largo:2.50, qty:3}], ... }
    ============================================================ */
 const medidas = {};
+const boxQty = {}; // pallets/bolsas: sobreviven a buildSB y se comparten
+BOXES.forEach(b => boxQty[b.code] = 0);
 CAT.forEach(p => { medidas[p.code] = [{largo: p.defL, qty: 0}]; });
 
 /* ============================================================
@@ -517,7 +518,8 @@ function buildSB(){
     row.innerHTML=`
       <div><div style="font-size:11px;font-weight:700;color:var(--ink)">${b.shape==='cylinder'?'🧻':b.deco==='L'?'🔲':'📦'} ${b.label}</div>
         <span class="hd" style="color:var(--ink)">${b.dx.toFixed(2)}×${b.dz.toFixed(2)}×${b.dy.toFixed(2)}m${b.pzs?' · '+b.pzs+'pz':''}</span></div>
-      <input type="number" id="${b.inp}" min="0" max="999" value="0"
+      <input type="number" id="${b.inp}" min="0" max="999" value="${boxQty[b.code]||0}"
+             oninput="updateBox('${b.code}',this.value)"
              style="border-color:${b.hex}66;color:var(--ink)">
       <span class="hd">${b.unidad}</span>`;
     bt.appendChild(row);
@@ -550,22 +552,49 @@ function renderMedidas(code){
   });
 }
 
+function updateBox(code, val){
+  boxQty[code] = Math.max(0, Math.floor(parseFloat(val)) || 0);
+  publicarCubicajeConfig(); autoCalcular();
+}
+let _autoCalcT = null;
+function autoCalcular(){ // recalcula solo al editar, sin boton y sin alertas
+  clearTimeout(_autoCalcT);
+  _autoCalcT = setTimeout(() => { try { calcular(true); } catch(e){ console.warn('calcular:', e); } }, 300);
+}
+let _cubCfgTs = 0;
+function publicarCubicajeConfig(){
+  _cubCfgTs = Date.now();
+  const payload = { ts:_cubCfgTs, source:'cubicaje', veh:VEH, boxes:{...boxQty},
+                    est:(document.getElementById('est')||{}).value || 'L' };
+  try{ localStorage.setItem('gamasur_cubicaje_config', JSON.stringify(payload)); }catch(e){}
+  if(typeof fireDbLog !== 'undefined' && fireDbLog){
+    try{ fireDbLog.ref('gamasur/cubicajeConfig').set(payload).catch(()=>{}); }catch(e){}
+  }
+}
+function aplicarCubicajeConfig(v){
+  if(!v || (v.ts||0) <= _cubCfgTs) return;
+  _cubCfgTs = v.ts || Date.now();
+  if(v.veh) ['cam','rem','cop'].forEach(k => { if(v.veh[k]) Object.assign(VEH[k], v.veh[k]); });
+  if(v.boxes) BOXES.forEach(b => boxQty[b.code] = Math.max(0, Math.floor(+v.boxes[b.code]) || 0));
+  const est = document.getElementById('est'); if(est && v.est) est.value = v.est;
+  syncVehInputs(); buildSB(); autoCalcular();
+}
 function addMedida(code){
   const last=medidas[code][medidas[code].length-1];
   medidas[code].push({largo:last.largo, qty:0});
-  renderMedidas(code); _medidasDirty=true; publicarDespieceCubicaje();
+  renderMedidas(code); _medidasDirty=true; publicarDespieceCubicaje(); autoCalcular();
 }
 function removeMedida(code,i){
   if(medidas[code].length<=1) return;
   medidas[code].splice(i,1);
-  renderMedidas(code); _medidasDirty=true; publicarDespieceCubicaje();
+  renderMedidas(code); _medidasDirty=true; publicarDespieceCubicaje(); autoCalcular();
 }
 let _medidasDirty=false, _despSig='', _despTs=0, _pubDespT=null;
 function updateMedida(code,i,field,val){
   const v=parseFloat(val)||0;
   if(field==='largo') medidas[code][i].largo=Math.max(.1,v);
   else medidas[code][i].qty=Math.max(0,Math.floor(v));
-  _medidasDirty=true; publicarDespieceCubicaje();
+  _medidasDirty=true; publicarDespieceCubicaje(); autoCalcular();
 }
 /* ESPEJO: editar aqui escribe el despiece compartido; el Cuantificador lo
    aplica al instante. Nada de paneles que solo existan en el cubicaje. */
@@ -622,8 +651,7 @@ function leerItems(){
   });
   // Productos paletizados (cajas): captura por # pallets/bolsas
   BOXES.forEach(b=>{
-    const el=document.getElementById(b.inp);
-    const q=el?Math.max(0,parseInt(el.value)||0):0;
+    const q=Math.max(0,Math.floor(boxQty[b.code])||0);
     for(let i=0;i<q;i++){
       items.push({code:b.code,kind:'box',
                   dx:b.dx, dy:b.dy, dz:b.dz,
@@ -777,9 +805,15 @@ function pack(itemsSorted, jaula, pesoMax, withCopete=false){
 /* ============================================================
    MULTI-VEHÍCULO
    ============================================================ */
-function calcular(){
+function calcular(auto){
   const todos=ordenar(leerItems());
-  if(!todos.length){alert('Ingresa al menos una pieza.');return;}
+  if(!todos.length){
+    if(!auto) alert('Ingresa al menos una pieza.');
+    lastReport=null;
+    ['s1','s2','s3','s4','s5'].forEach(id=>{ const el=document.getElementById(id); if(el) el.textContent='—'; });
+    const vjl0=document.getElementById('vjl'); if(vjl0) vjl0.innerHTML='';
+    return;
+  }
 
   const viajes=[];
   let rest=todos;
@@ -1553,7 +1587,7 @@ function applyDespiece(payload, autoCalc){
   CAT.forEach(p=>{ if(!medidas[p.code].length) medidas[p.code]=[{largo:p.defL, qty:0}]; });
   buildSB();
   updateDespBanner(payload, total);
-  if(autoCalc){ try{ calcular(); }catch(e){ console.warn('calcular:', e); } }
+  if(autoCalc) autoCalcular();
 }
 
 function loadDespiece(autoCalc){
@@ -1609,6 +1643,7 @@ function initFirebaseLog(){
       try{ localStorage.setItem(LOGO_KEY, v); }catch(e){}
       applyLogo(v);
     });
+    fireDbLog.ref('gamasur/cubicajeConfig').on('value', snap=>{ const v=snap.val(); if(v) aplicarCubicajeConfig(v); });
     fireDbLog.ref('gamasur/despiece').on('value', snap=>{
       const v=snap.val(); if(!v) return;
       try{
@@ -1623,7 +1658,15 @@ function initFirebaseLog(){
 /* INIT */
 document.body.className = dark ? '' : 'light';
 (function(){ const tb=document.getElementById('thbtn'); if(tb) tb.textContent = dark ? '☀' : '🌙'; })();
+try{ const _cc=JSON.parse(localStorage.getItem('gamasur_cubicaje_config')||'null');
+  if(_cc){ _cubCfgTs=_cc.ts||0;
+    if(_cc.boxes) BOXES.forEach(b=>boxQty[b.code]=Math.max(0,Math.floor(+_cc.boxes[b.code])||0));
+    if(_cc.veh) ['cam','rem','cop'].forEach(k=>{ if(_cc.veh[k]) Object.assign(VEH[k],_cc.veh[k]); });
+  } }catch(e){}
 buildSB();
+(function(){ try{ const _cc=JSON.parse(localStorage.getItem('gamasur_cubicaje_config')||'null');
+  const est=document.getElementById('est'); if(est && _cc && _cc.est) est.value=_cc.est; }catch(e){} })();
+syncVehInputs();
 initThree();
 loadLogoLocal();
 initFirebaseLog();
@@ -1635,6 +1678,8 @@ loadDespiece(true);
 window.addEventListener('storage', function(e){
   if(e.key === DESP_KEY && e.newValue){
     try{ applyDespiece(JSON.parse(e.newValue), true); }catch(err){}
+  } else if(e.key === 'gamasur_cubicaje_config' && e.newValue){
+    try{ aplicarCubicajeConfig(JSON.parse(e.newValue)); }catch(err){}
   } else if(e.key === LOGO_KEY && e.newValue){
     try{ applyLogo(e.newValue); }catch(err){}
   }
@@ -1783,7 +1828,7 @@ async function exportarReportePDF(){
 </script>
 <div id="reportPDF"></div>
 <script type="application/json" id="gs-notas">
-{"version":"2026-12-18b","ultimoCambio":"2026-12-18 · ESPEJO antifallo: editar medidas publica despiece source=cubicaje y el Cuantificador lo aplica (M18 incluido); flete 0 nunca sobrescribe. Publica costo flete total a gamasur_flete + Firebase gamasur/flete para el Cuantificador. Medidas de vehículos desbloqueables; lo último sobrescribe en localStorage gamasur_vehiculos y persiste al recargar. Despiece vacío sobrescribe medidas (sin paneles ocultos).","historial":["2026-12-18 vehículos editables con candado, despiece sobrescribe"],"ordenes":"Sobrescribir, no clonar. No cambiar diseño aprobado.","arquitectura":"HTML único; despiece gamasur_despiece + Firebase gamasur/despiece; vehículos gamasur_vehiculos","pendientes":["Login antes de uso público real"],"riesgos":["Firebase sin login"]}
+{"version":"2026-12-18c","ultimoCambio":"2026-12-18 · EN VIVO: editar medidas/pallets/vehiculos/orden recalcula solo y publica flete+config; pallets persisten y se comparten con Cuantificador, que recalcula sin entrar al 3D. Antes ESPEJO antifallo: editar medidas publica despiece source=cubicaje y el Cuantificador lo aplica (M18 incluido); flete 0 nunca sobrescribe. Publica costo flete total a gamasur_flete + Firebase gamasur/flete para el Cuantificador. Medidas de vehículos desbloqueables; lo último sobrescribe en localStorage gamasur_vehiculos y persiste al recargar. Despiece vacío sobrescribe medidas (sin paneles ocultos).","historial":["2026-12-18 vehículos editables con candado, despiece sobrescribe"],"ordenes":"Sobrescribir, no clonar. No cambiar diseño aprobado.","arquitectura":"HTML único; despiece gamasur_despiece + Firebase gamasur/despiece; vehículos gamasur_vehiculos","pendientes":["Login antes de uso público real"],"riesgos":["Firebase sin login"]}
 </script>
 </body>
 </html>

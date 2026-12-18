@@ -1428,16 +1428,17 @@ function loadLocal() {
   } catch(e){}
 }
 function markDirty() {
-  isDirty = true;
-  document.getElementById('savedDot').classList.add('dirty');
-  document.getElementById('savedLabel').textContent = 'cambios sin guardar';
+  // persistLocal() ya sobrescribio al momento: no hay cambios sin guardar.
+  isDirty = false;
+  document.getElementById('savedDot').classList.remove('dirty');
+  document.getElementById('savedLabel').textContent = 'guardado automático ✓';
   const obra = STATE.cliente.obra || STATE.cliente.nombre || '';
-  document.title = (obra ? `● ${obra}` : '●') + ' · Cuantificador Makros';
+  document.title = obra ? `${obra} · Cuantificador Makros` : 'Cuantificador Makros · GAMA SUR';
 }
 function markClean() {
   isDirty = false;
   document.getElementById('savedDot').classList.remove('dirty');
-  document.getElementById('savedLabel').textContent = 'guardado';
+  document.getElementById('savedLabel').textContent = 'guardado automático ✓';
   // Actualizar título de la pestaña del navegador
   const obra = STATE.cliente.obra || STATE.cliente.nombre || '';
   document.title = obra
@@ -3710,7 +3711,10 @@ function syncFleteUI() {
   if (info) info.innerHTML = enlazado
     ? '🚚 <strong>Precio del Cubicaje</strong>: ' + fmtMoney(fc.total)
       + (fc.viajes ? ' · ' + fc.viajes + ' viajes · ' + Number(fc.piezas||0).toLocaleString('es-MX') + ' piezas' : '')
-      + '<br>Se actualiza solo al calcular en el Cubicaje.'
+      + (fc.peso ? ' · ' + Number(fc.peso).toLocaleString('es-MX') + ' kg' : '')
+      + (fc.util ? ' · ' + fc.util + '% carga' : '')
+      + (fc.sinColocar ? '<br>⚠ <strong>' + fc.sinColocar + ' piezas sin colocar</strong> en los vehículos actuales.' : '')
+      + '<br>Se recalcula solo al modificar piezas, sin entrar al Cubicaje.'
     : (STATE.config.fleteModo === 'manual'
       ? '✏ <strong>Precio manual</strong> — ignora el cubicaje.'
         + (fc && isFinite(Number(fc.total)) ? '<br>Registro del cubicaje: ' + fmtMoney(fc.total) + (fc.viajes ? ' · ' + fc.viajes + ' viajes' : '') : '')
@@ -3731,11 +3735,16 @@ function setFleteModo(modo) {
 function aplicarFleteCubicaje(payload) {
   if (!payload || !(Number(payload.total) > 0)) return; // un 0 nunca sobrescribe un precio valido
   const prev = STATE.config.fleteCubicaje;
+  if (prev && payload.ts && prev.ts && payload.ts < prev.ts) return; // registro viejo no pisa el actual
   const cambio = !prev || Number(prev.total) !== Number(payload.total)
+    || Number(prev.viajes||0) !== Number(payload.viajes||0)
+    || Number(prev.paneles||0) !== Number(payload.paneles||0)
+    || Number(prev.sinColocar||0) !== Number(payload.sinColocar||0)
     || Number(STATE.config.laborCost) !== Number(payload.total);
   STATE.config.fleteUltimoValido = Number(payload.total);
   STATE.config.fleteCubicaje = { total: Number(payload.total), viajes: payload.viajes||0,
-    piezas: payload.piezas||0, peso: payload.peso||0, ts: payload.ts||Date.now() };
+    piezas: payload.piezas||0, paneles: payload.paneles||0, peso: payload.peso||0,
+    util: payload.util||0, sinColocar: payload.sinColocar||0, ts: payload.ts||Date.now() };
   if (STATE.config.fleteModo !== 'manual') STATE.config.laborCost = Number(payload.total);
   syncFleteUI();
   if (cambio) { persistLocal(); renderDocsOnly(); validarEspejo(); }
@@ -3745,6 +3754,12 @@ function leerFleteCubicajeLocal() {
 }
 window.addEventListener('storage', e => {
   if (e.key === 'gamasur_flete' && e.newValue) { try { aplicarFleteCubicaje(JSON.parse(e.newValue)); } catch(err){} }
+  if (e.key === 'gamasur_cubicaje_config' && e.newValue) { try { aplicarCubicajeConfig(JSON.parse(e.newValue)); } catch(err){} }
+  if (e.key === 'gamasur_vehiculos' && e.newValue) { try {
+    const cfg = cubicajeConfig(), v = JSON.parse(e.newValue);
+    ['cam','rem','cop'].forEach(k => { if (v[k]) Object.assign(cfg.veh[k], v[k]); });
+    _fleteCalcSig = ''; recalcularFleteEnVivo();
+  } catch(err){} }
 });
 /* ── Utilidad de flete (suma %, cliente solo ve el resultado) ── */
 function syncFleteUtilUI() {
@@ -4290,8 +4305,11 @@ window.addEventListener('keydown', e => {
     saveProject(false);
   }
 });
-window.addEventListener('beforeunload', e => {
-  if (isDirty) { e.preventDefault(); e.returnValue = ''; }
+/* Sin ventana al salir: todo se sobrescribe al momento (local + nube).
+   Al ocultar/cerrar solo se fuerza el último guardado. */
+window.addEventListener('pagehide', () => { try { persistLocal(); } catch(e){} });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { try { persistLocal(); } catch(e){} }
 });
 
 /* ============================================================
@@ -4370,12 +4388,226 @@ function totalesPaneles(paneles){
 function sigPaneles(paneles){
   return JSON.stringify((paneles||[]).map(x=>[x.code,(+x.largo).toFixed(2),Math.floor(+x.qty||0)]).sort());
 }
+
+/* ============================================================
+   MOTOR DE CUBICAJE EN VIVO (mismo algoritmo que Logística 3D)
+   Al modificar piezas aqui se recalculan viajes/volumen/peso/flete
+   en esta misma pantalla, sin entrar al 3D. La config (vehiculos,
+   pallets/bolsas y orden de carga) se comparte con el Cubicaje
+   via gamasur_cubicaje_config + Firebase gamasur/cubicajeConfig:
+   lo que se cambie alla recalcula aqui y viceversa.
+   ============================================================ */
+const CUB_BOXES = [
+  {code:'HOLMAK',  dx:1.20, dy:1.10, dz:1.20, peso:200},
+  {code:'ESQ-INT', dx:1.20, dy:1.10, dz:1.20, peso:0},
+  {code:'ESQ-EXT', dx:1.20, dy:1.10, dz:1.20, peso:0},
+  {code:'CONECTOR',dx:1.00, dy:0.25, dz:0.35, peso:0},
+  {code:'MALLA',   dx:1.00, dy:0.25, dz:0.25, peso:4.754},
+];
+const CUB_COSTO = {camSolo:33500, camRem:40500};
+var _cubCfg = null, _fleteCalcT = null, _fleteCalcSig = '';
+function cubicajeConfig(){
+  if (_cubCfg) return _cubCfg;
+  const cfg = { ts:0, est:'L', boxes:{},
+    veh:{ cam:{L:8.40,A:2.50,H:3.00,pesoMax:10000},
+          rem:{L:10.00,A:2.50,H:3.20,pesoMax:12000},
+          cop:{L:2.30,H:1.40} } };
+  try { const v = JSON.parse(localStorage.getItem('gamasur_vehiculos') || 'null');
+    if (v) ['cam','rem','cop'].forEach(k => { if (v[k]) Object.assign(cfg.veh[k], v[k]); }); } catch(e){}
+  try { const c = JSON.parse(localStorage.getItem('gamasur_cubicaje_config') || 'null');
+    if (c) { cfg.ts = c.ts || 0; cfg.est = c.est || 'L'; cfg.boxes = c.boxes || {};
+      if (c.veh) ['cam','rem','cop'].forEach(k => { if (c.veh[k]) Object.assign(cfg.veh[k], c.veh[k]); }); } } catch(e){}
+  _cubCfg = cfg;
+  return cfg;
+}
+function aplicarCubicajeConfig(c){
+  if (!c || typeof c !== 'object') return;
+  const cfg = cubicajeConfig();
+  if ((c.ts || 0) <= (cfg.ts || 0)) return; // eco o version vieja
+  cfg.ts = c.ts || Date.now();
+  if (c.est) cfg.est = c.est;
+  if (c.boxes) cfg.boxes = c.boxes;
+  if (c.veh) ['cam','rem','cop'].forEach(k => { if (c.veh[k]) Object.assign(cfg.veh[k], c.veh[k]); });
+  try { localStorage.setItem('gamasur_cubicaje_config', JSON.stringify(cfg)); } catch(e){}
+  recalcularFleteEnVivo();
+}
+function cubItems(paneles, cfg){
+  const items = [];
+  (paneles || []).forEach(it => {
+    const p = PANEL_TYPES.find(x => x.code === it.code); if (!p) return;
+    const esp = p.espesor / 100, dens = p.densidad || PANEL_DENSITY;
+    for (let i = 0; i < it.qty; i++)
+      items.push({code:it.code, kind:'panel', dx:it.largo, dy:esp, dz:PANEL_WIDTH,
+                  peso: it.largo * PANEL_WIDTH * esp * dens});
+  });
+  CUB_BOXES.forEach(b => {
+    const q = Math.max(0, Math.floor(Number((cfg.boxes || {})[b.code])) || 0);
+    for (let i = 0; i < q; i++)
+      items.push({code:b.code, kind:'box', dx:b.dx, dy:b.dy, dz:b.dz, peso:b.peso});
+  });
+  return items;
+}
+function cubPack(itemsSorted, jaula, pesoMax, withCopete, cfg){
+  const{L,A,H}=jaula;
+  const EPS=.004, CELL=.10;
+  const Lcop = withCopete ? cfg.veh.cop.L : 0;
+  const Hcop = cfg.veh.cop.H;
+  const totL = L + Lcop;                       // longitud total = jaula + copete (continua)
+  const nx=Math.max(1,Math.round(totL/CELL));
+  const nz=Math.max(1,Math.round(A/CELL));
+  const xCop=Math.round(L/CELL);               // primer índice de la zona copete
+  const shelf=Math.max(0,H-Hcop);              // piso del copete (sobre la cabina)
+
+  // Un solo heightmap. La zona copete arranca con piso elevado = shelf
+  // (no hay suelo a Y=0 sobre la cabina). Así NO hay pared divisoria:
+  // una pieza larga apoyada a esa altura cruza de la jaula al copete.
+  const hmap=new Float32Array(nx*nz);
+  if(withCopete){
+    for(let iz=0;iz<nz;iz++){const ro=iz*nx;for(let ix=xCop;ix<nx;ix++)hmap[ro+ix]=shelf;}
+  }
+
+  const placed=[]; let pesoAcum=0;
+
+  // Buffers reutilizables para el máximo deslizante 2D (1 alloc por pack, no por pieza)
+  const Hbuf=new Float32Array(nx*nz);   // máx ventana horizontal (fdx) por fila
+  const Wbuf=new Float32Array(nx*nz);   // máx ventana 2D (fdx×fdz) por celda
+  const dqX=new Int32Array(nx);         // deque monótona (índices) eje X
+  const dqZ=new Int32Array(nz);         // deque monótona (índices) eje Z
+
+  /* Misma búsqueda que antes (base = altura ocupada bajo la huella, la más baja
+     que no pase el techo, en orden iz,ix), pero la altura bajo la huella se obtiene
+     con máximo deslizante en vez de recorrer la huella en cada celda. Resultado idéntico. */
+  function findSpot(it){
+    const fdx=Math.max(1,Math.ceil(it.dx/CELL - 1e-6));
+    const fdz=Math.max(1,Math.ceil(it.dz/CELL - 1e-6));
+    if(fdx>nx||fdz>nz) return null;
+    const lastX=nx-fdx, lastZ=nz-fdz;
+
+    // Paso 1 — máx deslizante horizontal (ventana fdx) por fila → Hbuf[z*nx+ix], ix∈[0..lastX]
+    for(let z=0;z<nz;z++){
+      const ro=z*nx; let head=0,tail=0;
+      for(let x=0;x<nx;x++){
+        const v=hmap[ro+x];
+        while(tail>head && hmap[ro+dqX[tail-1]]<=v) tail--;
+        dqX[tail++]=x;
+        while(dqX[head] <= x-fdx) head++;
+        if(x>=fdx-1) Hbuf[ro + (x-fdx+1)] = hmap[ro+dqX[head]];
+      }
+    }
+    // Paso 2 — máx deslizante vertical (ventana fdz) por columna → Wbuf[iz*nx+ix]
+    for(let ix=0; ix<=lastX; ix++){
+      let head=0,tail=0;
+      for(let z=0;z<nz;z++){
+        const v=Hbuf[z*nx+ix];
+        while(tail>head && Hbuf[dqZ[tail-1]*nx+ix]<=v) tail--;
+        dqZ[tail++]=z;
+        while(dqZ[head] <= z-fdz) head++;
+        if(z>=fdz-1) Wbuf[(z-fdz+1)*nx+ix] = Hbuf[dqZ[head]*nx+ix];
+      }
+    }
+    // Paso 3 — elegir la base mínima válida (mismo orden y desempate que el original)
+    const lim=H+EPS;
+    let best=Infinity,bx=-1,bz=-1;
+    for(let iz=0; iz<=lastZ; iz++){
+      const wro=iz*nx;
+      for(let ix=0; ix<=lastX; ix++){
+        const base=Wbuf[wro+ix];
+        if(base+it.dy<=lim && base<best){
+          best=base;bx=ix;bz=iz;
+          if(base<=1e-9){iz=lastZ+1;break;}   // nada mejor que el piso
+        }
+      }
+    }
+    if(bx<0) return null;
+    return {base:best,bx,bz,fdx,fdz};
+  }
+
+  // Salto por grupo idéntico: el heightmap solo SUBE, así que si una pieza de cierto
+  // tamaño ya no cabe en este vehículo, ninguna idéntica cabrá → se omiten sin re-escanear.
+  // (Exacto: no cambia qué piezas se colocan, solo evita escaneos inútiles.)
+  const failedSize=new Set();
+  for(const it of itemsSorted){
+    if(pesoAcum+it.peso>pesoMax+1e-6) continue;     // tope de peso del vehículo
+    const sig=it.dx+'|'+it.dy+'|'+it.dz;
+    if(failedSize.has(sig)) continue;               // tamaño ya descartado en este vehículo
+    const s=findSpot(it);
+    if(!s){ failedSize.add(sig); continue; }
+    placed.push({it,x:s.bx*CELL,y:s.base,z:s.bz*CELL});
+    const nt=s.base+it.dy;
+    for(let zz=s.bz;zz<s.bz+s.fdz;zz++){const ro=zz*nx;for(let xx=s.bx;xx<s.bx+s.fdx;xx++)hmap[ro+xx]=nt;}
+    pesoAcum+=it.peso;
+  }
+
+  const placedSet=new Set(placed.map(p=>p.it));
+  const noPlaced=itemsSorted.filter(it=>!placedSet.has(it));
+  const volUtil=placed.reduce((s,c)=>s+c.it.dx*c.it.dy*c.it.dz,0);
+  const volTotal=L*A*H+(withCopete?Lcop*A*Hcop:0);
+  return{placed,noPlaced,pesoTotal:pesoAcum,util:volUtil/volTotal};
+}
+
+function calcularCubicaje(paneles, cfg){
+  let rest = cubItems(paneles, cfg);
+  const totalItems = rest.length;
+  if (!totalItems) return null;
+  if (cfg.est === 'G') rest.sort((x,y) => y.dy - x.dy || y.dx - x.dx);
+  else if (cfg.est === 'D') rest.sort((x,y) => x.dy - y.dy || y.dx - x.dx);
+  else rest.sort((x,y) => y.dx - x.dx || y.dy - x.dy);
+  const viajes = []; let nV = 1, guard = 0;
+  while (rest.length > 0 && guard < 1000){
+    guard++;
+    const antes = rest.length;
+    const rC = cubPack(rest, cfg.veh.cam, cfg.veh.cam.pesoMax, true, cfg);
+    if (rC.placed.length > 0){ viajes.push({id:nV, tipo:'cam', ...rC}); rest = rC.noPlaced; }
+    if (!rest.length) break;
+    const rR = cubPack(rest, cfg.veh.rem, cfg.veh.rem.pesoMax, false, cfg);
+    if (rR.placed.length > 0){ viajes.push({id:nV, tipo:'rem', ...rR}); rest = rR.noPlaced; }
+    nV++;
+    if (rest.length === antes) break;
+  }
+  const pares = {};
+  viajes.forEach(v => { (pares[v.id] = pares[v.id] || {})[v.tipo] = v; });
+  const ids = Object.keys(pares).map(Number).sort((a,b) => a - b);
+  let total = 0;
+  ids.forEach(id => {
+    const hasCam = !!pares[id].cam, hasRem = !!pares[id].rem;
+    total += (hasCam && hasRem) ? CUB_COSTO.camRem
+           : hasCam ? CUB_COSTO.camSolo : (CUB_COSTO.camRem - CUB_COSTO.camSolo);
+  });
+  return { total, viajes: ids.length, piezas: totalItems,
+    paneles: (paneles || []).reduce((s,x) => s + x.qty, 0),
+    peso: Math.round(viajes.reduce((s,v) => s + v.pesoTotal, 0)),
+    util: viajes.length ? Math.round(viajes.reduce((s,v) => s + v.util, 0) / viajes.length * 100) : 0,
+    sinColocar: rest.length };
+}
+/* Recalcula el flete al momento (debounce corto para no trabar la
+   escritura) y lo publica igual que el Cubicaje. En modo manual solo
+   actualiza el registro del cubicaje, nunca pisa el precio manual. */
+function recalcularFleteEnVivo(){
+  clearTimeout(_fleteCalcT);
+  _fleteCalcT = setTimeout(() => {
+    try {
+      const paneles = panelesDesdeGroups(aggregateAll());
+      const cfg = cubicajeConfig();
+      const sig = sigPaneles(paneles) + '|' + JSON.stringify(cfg);
+      if (sig === _fleteCalcSig) return;
+      const r = calcularCubicaje(paneles, cfg);
+      if (!r || !(r.total > 0)) return; // sin piezas no se inventa ni se borra el flete
+      _fleteCalcSig = sig;
+      const payload = { ts: Date.now(), source:'cuantificador', sig, ...r };
+      try { localStorage.setItem('gamasur_flete', JSON.stringify(payload)); } catch(e){}
+      if (typeof fireDb !== 'undefined' && fireDb && !applyingRemote)
+        fireDb.ref('gamasur/flete').set(payload).catch(() => {});
+      aplicarFleteCubicaje(payload);
+    } catch(e){ console.warn('recalcularFleteEnVivo:', e); }
+  }, 250);
+}
+
 function exportDespiece(){
   try{
     if(_aplicandoEspejo) return;
     const paneles=panelesDesdeGroups(aggregateAll());
     const sig=sigPaneles(paneles);
-    if(sig===_despPrev) { validarEspejo(); return; }
+    if(sig===_despPrev) { recalcularFleteEnVivo(); validarEspejo(); return; }
     _despPrev=sig;
     const payload={ts:Date.now(), source:'cuantificador', paneles, totales:totalesPaneles(paneles)};
     STATE.config.espejoTs=payload.ts;
@@ -4384,6 +4616,7 @@ function exportDespiece(){
       clearTimeout(_despT);
       _despT=setTimeout(()=>{ fireDb.ref('gamasur/despiece').set(payload).catch(()=>{}); },700);
     }
+    recalcularFleteEnVivo();
     validarEspejo();
   }catch(e){ console.warn('exportDespiece:',e); }
 }
@@ -4445,6 +4678,9 @@ function validarEspejo(){
   if(payload && Array.isArray(payload.paneles) && sigPaneles(payload.paneles)!==sigPaneles(paneles))
     dif.push('despiece guardado difiere del cuantificador');
   if(t.totalPzas>0 && !(f.laborBase>0)) dif.push('flete en $0 con paneles cargados');
+  const _fc=STATE.config.fleteCubicaje;
+  if(_fc && _fc.paneles && _fc.paneles!==t.totalPzas) dif.push('flete calculado con '+_fc.paneles+' paneles y hay '+t.totalPzas);
+  if(_fc && _fc.sinColocar>0) dif.push(_fc.sinColocar+' piezas sin colocar en vehiculos');
   const porTipo=PANEL_TYPES.filter(p=>t.porTipo[p.code].pzas>0)
     .map(p=>p.code+' '+t.porTipo[p.code].pzas+'pz/'+t.porTipo[p.code].ml.toFixed(2)+'ml').join(' · ')||'sin paneles';
   const hora=STATE.config.espejoTs?new Date(STATE.config.espejoTs).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
@@ -4501,6 +4737,7 @@ function initFirebase(){
     });
     fireDb.ref('gamasur/logo').on('value', snap=>{ const v=snap.val(); if(!v) return; try{ localStorage.setItem(LOGO_KEY,v); }catch(e){} applyGlobalLogo(v); });
     fireDb.ref('gamasur/flete').on('value', snap=>{ const v=snap.val(); if(v) aplicarFleteCubicaje(v); });
+    fireDb.ref('gamasur/cubicajeConfig').on('value', snap=>{ const v=snap.val(); if(v) aplicarCubicajeConfig(v); });
     fireDb.ref('gamasur/despiece').on('value', snap=>{ const v=snap.val(); if(v) aplicarEspejoCubicaje(v); });
     // Sube lo local si la nube está vacía
     fireDb.ref('gamasur/cuantificador').once('value').then(s=>{ if(!s.val()){ fireDb.ref('gamasur/cuantificador').set(STATE).catch(()=>{}); } });
@@ -4528,7 +4765,7 @@ if (!('showSaveFilePicker' in window)) {
 
 </script>
 <script type="application/json" id="gs-notas">
-{"version":"v12","ultimoCambio":"2026-12-18 · Presets aplican al tocar tarjeta/botón; flete real se lee solo al abrir y cada 5 s sin entrar al 3D; sin precios semilla/prueba, pendiente de cubicaje si no hay real. Antes ESPEJO antifallo cuantificador=despiece=cubicaje (M18 editable en cubicaje regresa como tabla manual, sobrescribe si trae menos); flete jamas en blanco/0, manual en 0 se re-enlaza; banner de validacion por tipo y bloqueo de impresion con diferencias. Antes: Flete enlazado del Cubicaje (gamasur_flete + Firebase gamasur/flete) o manual ignorando cubicaje; utilidad de flete % que suma, cliente solo ve resultado; dona interna material/utilidad/flete/IVA/descuento; numero de cotizacion editable; RFC/RESICO emisor fuera de documentos; sin ajuste manual en General. Sobrescribir no clonar: importar tabla resetea todos los paneles y extras; precios solo visibles desde Gestor (venta sin IVA) con % de preset encima; utilidad interna en Cotización no imprimible; vigencia nunca vencida; merge de estado y sello _ts","historial":["v9 2026-12-18 sobrescribir/importar reset, precios Gestor, utilidad interna","v8 tabla ZWCAD/Excel, sync Firebase, despiece a Logística 3D"],"ordenes":"No cambiar diseño de formatos/PDF. Datos registrados sagrados. Importar sobrescribe paneles. Precios se editan solo en Gestor. Utilidad interna nunca en PDF.","arquitectura":"HTML único; STATE en localStorage cuantif_makros_v8 + Firebase gamasur/cuantificador; despiece gamasur_despiece + gamasur/despiece; precios gamasur_data + gamasur/db","pendientes":["Login antes de uso público real","Resumen Ejecutivo Modo Tabla ya incluido en aggregateAll"],"riesgos":["Firebase sin login: quien tenga el link ve/edita","Áreas y tabla manual se suman: importar resetea ambas"]}
+{"version":"v13","ultimoCambio":"2026-12-18 · FLETE EN VIVO: motor de cubicaje embebido, modificar piezas recalcula viajes/volumen/peso/flete en la misma pantalla sin entrar al 3D; config vehiculos/pallets/orden compartida con Cubicaje; sin ventana al salir, autoguardado al momento. Antes: Presets aplican al tocar tarjeta/botón; flete real se lee solo al abrir y cada 5 s sin entrar al 3D; sin precios semilla/prueba, pendiente de cubicaje si no hay real. Antes ESPEJO antifallo cuantificador=despiece=cubicaje (M18 editable en cubicaje regresa como tabla manual, sobrescribe si trae menos); flete jamas en blanco/0, manual en 0 se re-enlaza; banner de validacion por tipo y bloqueo de impresion con diferencias. Antes: Flete enlazado del Cubicaje (gamasur_flete + Firebase gamasur/flete) o manual ignorando cubicaje; utilidad de flete % que suma, cliente solo ve resultado; dona interna material/utilidad/flete/IVA/descuento; numero de cotizacion editable; RFC/RESICO emisor fuera de documentos; sin ajuste manual en General. Sobrescribir no clonar: importar tabla resetea todos los paneles y extras; precios solo visibles desde Gestor (venta sin IVA) con % de preset encima; utilidad interna en Cotización no imprimible; vigencia nunca vencida; merge de estado y sello _ts","historial":["v9 2026-12-18 sobrescribir/importar reset, precios Gestor, utilidad interna","v8 tabla ZWCAD/Excel, sync Firebase, despiece a Logística 3D"],"ordenes":"No cambiar diseño de formatos/PDF. Datos registrados sagrados. Importar sobrescribe paneles. Precios se editan solo en Gestor. Utilidad interna nunca en PDF.","arquitectura":"HTML único; STATE en localStorage cuantif_makros_v8 + Firebase gamasur/cuantificador; despiece gamasur_despiece + gamasur/despiece; precios gamasur_data + gamasur/db","pendientes":["Login antes de uso público real","Resumen Ejecutivo Modo Tabla ya incluido en aggregateAll"],"riesgos":["Firebase sin login: quien tenga el link ve/edita","Áreas y tabla manual se suman: importar resetea ambas"]}
 </script>
 </body>
 </html>
