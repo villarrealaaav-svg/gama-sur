@@ -346,7 +346,7 @@ body.printing-report #reportPDF{display:block!important}
   <div class="md">
     <h2>Configuración de vehículos</h2>
     <p style="font-size:10px;color:var(--soft);margin-bottom:10px">
-      Medidas reales de la flota, <b>bloqueadas</b> — no editables desde aquí para evitar que se desconfiguren.
+      Medidas reales de la flota. Están <b id="vehLockState">bloqueadas</b>: desbloquéalas para editarlas; lo último que dejes se guarda y sobrescribe lo anterior, aunque recargues.
       El copete es la <b>extensión frontal</b> del camión que va sobre la cabina (no encima de la jaula). Termina al mismo nivel del techo.
     </p>
     <div style="font-size:10px;font-weight:700;color:var(--blue);margin-bottom:6px">🚛 Camión · jaula</div>
@@ -369,6 +369,7 @@ body.printing-report #reportPDF{display:block!important}
       <div class="mf"><label>Alto útil (m)</label><input id="mcpH" type="number" step="0.1" value="1.40" readonly disabled></div>
     </div>
     <div class="mb2">
+      <button class="mbn" id="vehLockBtn" onclick="toggleVehLock()">🔓 Desbloquear medidas</button>
       <button class="mbn ok" onclick="closeMo()">Cerrar</button>
     </div>
   </div>
@@ -417,11 +418,45 @@ function colorOf(code){
    - Su alto útil = H_COP (1.40m por defecto)
 */
 const VEH={
-  // ⛔ MEDIDAS REALES CONFIRMADAS por Alejandro 2026-06-23 — BLOQUEADAS, NO CAMBIAR.
-  cam:{L:8.40, A:2.50, H:3.00, pesoMax:10000},  // camion: 8.40 largo x 2.50 ancho x 3.00 alto
-  rem:{L:10.00,A:2.50, H:3.20, pesoMax:12000},  // remolque: 10.00 largo x 2.50 ancho x 3.20 alto
-  cop:{L:2.30, H:1.40},                          // copete: 2.30 largo x 1.40 alto (ancho = A = 2.50)
+  // Medidas base confirmadas 2026-06-23. Si Alonso desbloquea y edita,
+  // lo último guardado en localStorage sobrescribe esta base al recargar.
+  cam:{L:8.40, A:2.50, H:3.00, pesoMax:10000},
+  rem:{L:10.00,A:2.50, H:3.20, pesoMax:12000},
+  cop:{L:2.30, H:1.40},
 };
+const VEH_KEY='gamasur_vehiculos';
+(function loadVeh(){
+  try{
+    const v=JSON.parse(localStorage.getItem(VEH_KEY)||'null');
+    if(v) ['cam','rem','cop'].forEach(k=>{ if(v[k]) Object.assign(VEH[k], v[k]); });
+  }catch(e){}
+})();
+let vehUnlocked=false;
+const VEH_FIELDS=[['mcL','cam','L'],['mcA','cam','A'],['mcH','cam','H'],['mcW','cam','pesoMax'],
+  ['mrL','rem','L'],['mrA','rem','A'],['mrH','rem','H'],['mrW','rem','pesoMax'],
+  ['mcpL','cop','L'],['mcpH','cop','H']];
+function syncVehInputs(){
+  VEH_FIELDS.forEach(([id,k,f])=>{ const el=document.getElementById(id); if(el) el.value=VEH[k][f]; });
+}
+function toggleVehLock(){
+  vehUnlocked=!vehUnlocked;
+  VEH_FIELDS.forEach(([id])=>{ const el=document.getElementById(id);
+    if(el){ el.readOnly=!vehUnlocked; el.disabled=!vehUnlocked; } });
+  document.getElementById('vehLockBtn').textContent=vehUnlocked?'🔒 Bloquear medidas':'🔓 Desbloquear medidas';
+  document.getElementById('vehLockState').textContent=vehUnlocked?'desbloqueadas':'bloqueadas';
+  if(!vehUnlocked) saveVeh(); // al bloquear queda guardado lo último
+}
+function saveVeh(){
+  // Sobrescribe lo guardado con lo último dejado; valida positivos.
+  VEH_FIELDS.forEach(([id,k,f])=>{ const el=document.getElementById(id);
+    const n=parseFloat(el&&el.value); if(isFinite(n)&&n>0) VEH[k][f]=n; });
+  try{ localStorage.setItem(VEH_KEY, JSON.stringify(VEH)); }catch(e){}
+  syncVehInputs();
+  try{ calcular(); }catch(e){}
+}
+document.addEventListener('input', e=>{
+  if(vehUnlocked && VEH_FIELDS.some(([id])=>id===e.target.id)) saveVeh();
+});
 const RW={R:.52,G:.32};
 
 /* ============================================================
@@ -1407,7 +1442,7 @@ function txray(){
 function resetCam(){pan={x:0,y:0};ang={th:.7,ph:.50,r:32};tgt={...ang};calcCam();}
 
 /* Modal */
-function openMo(){document.getElementById('mo').classList.add('open');}
+function openMo(){syncVehInputs();document.getElementById('mo').classList.add('open');}
 function closeMo(){document.getElementById('mo').classList.remove('open');}
 document.getElementById('mo').addEventListener('click',e=>{if(e.target===document.getElementById('mo'))closeMo();});
 
@@ -1448,7 +1483,8 @@ function updateDespBanner(payload, total){
 
 /* Aplica un payload {paneles:[{code,largo,qty}]} a las medidas y (opc) calcula */
 function applyDespiece(payload, autoCalc){
-  if(!payload || !Array.isArray(payload.paneles) || !payload.paneles.length){ updateDespBanner(null); return; }
+  if(!payload || !Array.isArray(payload.paneles)){ updateDespBanner(null); return; }
+  // Sobrescribir siempre, incluso vacío: ningún panel anterior queda oculto.
   CAT.forEach(p=>{ medidas[p.code]=[]; });
   let total=0;
   payload.paneles.forEach(it=>{
@@ -1460,7 +1496,7 @@ function applyDespiece(payload, autoCalc){
   CAT.forEach(p=>{ if(!medidas[p.code].length) medidas[p.code]=[{largo:p.defL, qty:0}]; });
   buildSB();
   updateDespBanner(payload, total);
-  if(autoCalc && total>0){ try{ calcular(); }catch(e){ console.warn('calcular:', e); } }
+  if(autoCalc){ try{ calcular(); }catch(e){ console.warn('calcular:', e); } }
 }
 
 function loadDespiece(autoCalc){
@@ -1689,5 +1725,8 @@ async function exportarReportePDF(){
 }
 </script>
 <div id="reportPDF"></div>
+<script type="application/json" id="gs-notas">
+{"version":"2026-12-18","ultimoCambio":"Medidas de vehículos desbloqueables; lo último sobrescribe en localStorage gamasur_vehiculos y persiste al recargar. Despiece vacío sobrescribe medidas (sin paneles ocultos).","historial":["2026-12-18 vehículos editables con candado, despiece sobrescribe"],"ordenes":"Sobrescribir, no clonar. No cambiar diseño aprobado.","arquitectura":"HTML único; despiece gamasur_despiece + Firebase gamasur/despiece; vehículos gamasur_vehiculos","pendientes":["Login antes de uso público real"],"riesgos":["Firebase sin login"]}
+</script>
 </body>
 </html>
