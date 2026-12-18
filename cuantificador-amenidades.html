@@ -1174,7 +1174,7 @@
     </section>
 
     <section>
-      <h2>Precios de paneles MAKROS <span class="hint">$ MXN/ml · precio venta sin IVA · enlazado al Gestor de Precios, solo visible</span></h2>
+      <h2>Precios de paneles MAKROS <span class="hint">$ MXN/ml · precio compra sin IVA · enlazado al Gestor de Precios, solo visible</span></h2>
       <div class="body">
         <div class="price-grid" id="priceGrid"></div>
         <div style="margin-top:9px;font-size:10px;color:var(--ink-soft);border-left:3px solid var(--blue-brand);padding-left:10px;">
@@ -1322,14 +1322,14 @@ const TOLERANCE   = 0.12;
 const PANEL_DENSITY = 20; // default; M16 usa 16 kg/m3
 
 const PANEL_TYPES = [
-  // defaultPrice = precio VENTA sin IVA del Gestor de Precios (respaldo);
+  // defaultPrice = precio COMPRA sin IVA del Gestor de Precios (respaldo);
   // al abrir, syncPreciosGestor() sobrescribe con el valor vivo del Gestor.
-  { code: 'M16', espesor: 15, maxClaro: 4.00, color: 'var(--c-m16)', hex: '#cfe8f3', defaultPrice: 307.05, estimated: false, densidad: 16 },
-  { code: 'M18', espesor: 18, maxClaro: 4.50, color: 'var(--c-m18)', hex: '#d4e7c5', defaultPrice: 388.48, estimated: false },
-  { code: 'M20', espesor: 20, maxClaro: 5.40, color: 'var(--c-m20)', hex: '#fff0b3', defaultPrice: 410.54, estimated: false },
-  { code: 'M25', espesor: 25, maxClaro: 6.00, color: 'var(--c-m25)', hex: '#f8c8c8', defaultPrice: 466.88, estimated: false },
-  { code: 'M29', espesor: 29, maxClaro: 7.40, color: 'var(--c-m29)', hex: '#c5d8f0', defaultPrice: 521.43, estimated: false },
-  { code: 'M32', espesor: 32, maxClaro: 9.00, color: 'var(--c-m32)', hex: '#ddc5e8', defaultPrice: 529.84, estimated: false },
+  { code: 'M16', espesor: 15, maxClaro: 4.00, color: 'var(--c-m16)', hex: '#cfe8f3', defaultPrice: 236.43, estimated: false, densidad: 16 },
+  { code: 'M18', espesor: 18, maxClaro: 4.50, color: 'var(--c-m18)', hex: '#d4e7c5', defaultPrice: 299.13, estimated: false },
+  { code: 'M20', espesor: 20, maxClaro: 5.40, color: 'var(--c-m20)', hex: '#fff0b3', defaultPrice: 316.12, estimated: false },
+  { code: 'M25', espesor: 25, maxClaro: 6.00, color: 'var(--c-m25)', hex: '#f8c8c8', defaultPrice: 359.50, estimated: false },
+  { code: 'M29', espesor: 29, maxClaro: 7.40, color: 'var(--c-m29)', hex: '#c5d8f0', defaultPrice: 401.50, estimated: false },
+  { code: 'M32', espesor: 32, maxClaro: 9.00, color: 'var(--c-m32)', hex: '#ddc5e8', defaultPrice: 407.97, estimated: false },
 ];
 
 const REGIMENES = {
@@ -1748,14 +1748,14 @@ function renderPrices() {
         ${p.code} · ${p.espesor} cm
         ${p.estimated ? '<span class="est">ajustar</span>' : ''}
       </div>
-      <input type="number" step="0.01" min="0" value="${STATE.prices[p.code]}" data-code="${p.code}" readonly disabled title="Precio venta sin IVA del Gestor de Precios — se edita allá">
-      <div class="unit">$/ml venta sin IVA · Gestor de Precios · claro hasta ${fmtNum(p.maxClaro,2)} m</div>
+      <input type="number" step="0.01" min="0" value="${STATE.prices[p.code]}" data-code="${p.code}" readonly disabled title="Precio compra sin IVA del Gestor de Precios — se edita allá">
+      <div class="unit">$/ml compra sin IVA · Gestor de Precios · claro hasta ${fmtNum(p.maxClaro,2)} m</div>
     `;
     grid.appendChild(cell);
   });
   // Solo visibles: el precio se edita en el Gestor de Precios y aquí se sobrescribe.
 }
-/* Sobrescribe STATE.prices con el precio VENTA sin IVA del Gestor de Precios.
+/* Sobrescribe STATE.prices con el precio COMPRA sin IVA del Gestor de Precios.
    Fuente viva: localStorage 'gamasur_data' y nodo Firebase gamasur/db.
    Panel MAKROS II Entrepiso por espesor; se excluye la variante "Sin Postes". */
 function preciosDesdeGestor(db) {
@@ -1765,9 +1765,9 @@ function preciosDesdeGestor(db) {
     const fila = db.find(x => x && /MAKROS/i.test(x.descripcion || '')
       && new RegExp('\\b' + p.espesor + '\\s*cm\\b', 'i').test(x.descripcion || '')
       && !/sin\\s*postes/i.test(x.descripcion || '')
-      && Number(x.precioVenta) > 0);
-    if (fila && STATE.prices[p.code] !== Number(fila.precioVenta)) {
-      STATE.prices[p.code] = Number(fila.precioVenta);
+      && Number(x.precioCompra) > 0);
+    if (fila && STATE.prices[p.code] !== Number(fila.precioCompra)) {
+      STATE.prices[p.code] = Number(fila.precioCompra);
       cambio = true;
     }
   });
@@ -2421,7 +2421,7 @@ function renderExecSummary() {
     <div class="exec-card">
       <div class="lbl">Costo paneles</div>
       <div class="val" style="font-size:14px;">${fmtMoney(fin.subtotalPaneles)}</div>
-      <div class="sub">precio venta sin IVA</div>
+      <div class="sub">precio compra sin IVA</div>
     </div>
     <div class="exec-card primary">
       <div class="lbl">Total cotización</div>
@@ -4353,10 +4353,11 @@ if (candPreset && (candPreset.utilidad === 30 || candPreset.utilidad === 25)) ca
 const hadasPreset = STATE.presets.find(p => p.nombre === 'Residencial Las Hadas');
 if (hadasPreset && (hadasPreset.utilidad === 25 || hadasPreset.utilidad === 30)) hadasPreset.utilidad = 38;
 
-// Precios: manda el Gestor de Precios (venta sin IVA); sobrescribe lo guardado.
+// Precios: manda el Gestor de Precios (compra sin IVA); sobrescribe lo guardado.
 try {
   const _gd = localStorage.getItem('gamasur_data');
   if (_gd) preciosDesdeGestor(JSON.parse(_gd));
+  else PANEL_TYPES.forEach(p => STATE.prices[p.code] = p.defaultPrice);
 } catch(e) {}
 
 nextId = STATE.areas.length ? Math.max(...STATE.areas.map(a => a.id)) + 1 : 1;
@@ -4790,7 +4791,7 @@ if (!('showSaveFilePicker' in window)) {
 
 </script>
 <script type="application/json" id="gs-notas">
-{"version":"v17","ultimoCambio":"2026-12-18 · RESUMEN INTERNO CLARO PARA EL JEFE: dona sin porcentajes, todos los conceptos en dinero, unico % es Utilidad del preset; linea simple: utilidad es % del material, total suma flete e IVA y por eso en la dona se veia menor. Antes RESUMEN INTERNO: solo Utilidad en dinero y % del preset, sin explicaciones. Antes CÁLCULO NUMÉRICO AGRUPADO: Cuantificador ya no expande piezas ni genera 3D; viajes/volumen/peso/flete por grupos y etapas, debounce al escribir, tope sano con aviso. Antes FLETE EN VIVO: motor de cubicaje embebido, modificar piezas recalcula viajes/volumen/peso/flete en la misma pantalla sin entrar al 3D; config vehiculos/pallets/orden compartida con Cubicaje; sin ventana al salir, autoguardado al momento. Antes: Presets aplican al tocar tarjeta/botón; flete real se lee solo al abrir y cada 5 s sin entrar al 3D; sin precios semilla/prueba, pendiente de cubicaje si no hay real. Antes ESPEJO antifallo cuantificador=despiece=cubicaje (M18 editable en cubicaje regresa como tabla manual, sobrescribe si trae menos); flete jamas en blanco/0, manual en 0 se re-enlaza; banner de validacion por tipo y bloqueo de impresion con diferencias. Antes: Flete enlazado del Cubicaje (gamasur_flete + Firebase gamasur/flete) o manual ignorando cubicaje; utilidad de flete % que suma, cliente solo ve resultado; dona interna material/utilidad/flete/IVA/descuento; numero de cotizacion editable; RFC/RESICO emisor fuera de documentos; sin ajuste manual en General. Sobrescribir no clonar: importar tabla resetea todos los paneles y extras; precios solo visibles desde Gestor (venta sin IVA) con % de preset encima; utilidad interna en Cotización no imprimible; vigencia nunca vencida; merge de estado y sello _ts","historial":["v9 2026-12-18 sobrescribir/importar reset, precios Gestor, utilidad interna","v8 tabla ZWCAD/Excel, sync Firebase, despiece a Logística 3D"],"ordenes":"No cambiar diseño de formatos/PDF. Datos registrados sagrados. Importar sobrescribe paneles. Precios se editan solo en Gestor. Utilidad interna nunca en PDF.","arquitectura":"HTML único; STATE en localStorage cuantif_makros_v8 + Firebase gamasur/cuantificador; despiece gamasur_despiece + gamasur/despiece; precios gamasur_data + gamasur/db","pendientes":["Login antes de uso público real","Resumen Ejecutivo Modo Tabla ya incluido en aggregateAll"],"riesgos":["Firebase sin login: quien tenga el link ve/edita","Áreas y tabla manual se suman: importar resetea ambas"]}
+{"version":"v18","ultimoCambio":"2026-12-18 · PRECIO COMPRA SIN IVA: precios de paneles enlazados al Gestor columna compra sin IVA, utilidad preset sobre ese costo. Antes RESUMEN INTERNO CLARO PARA EL JEFE: dona sin porcentajes, todos los conceptos en dinero, unico % es Utilidad del preset; linea simple: utilidad es % del material, total suma flete e IVA y por eso en la dona se veia menor. Antes RESUMEN INTERNO: solo Utilidad en dinero y % del preset, sin explicaciones. Antes CÁLCULO NUMÉRICO AGRUPADO: Cuantificador ya no expande piezas ni genera 3D; viajes/volumen/peso/flete por grupos y etapas, debounce al escribir, tope sano con aviso. Antes FLETE EN VIVO: motor de cubicaje embebido, modificar piezas recalcula viajes/volumen/peso/flete en la misma pantalla sin entrar al 3D; config vehiculos/pallets/orden compartida con Cubicaje; sin ventana al salir, autoguardado al momento. Antes: Presets aplican al tocar tarjeta/botón; flete real se lee solo al abrir y cada 5 s sin entrar al 3D; sin precios semilla/prueba, pendiente de cubicaje si no hay real. Antes ESPEJO antifallo cuantificador=despiece=cubicaje (M18 editable en cubicaje regresa como tabla manual, sobrescribe si trae menos); flete jamas en blanco/0, manual en 0 se re-enlaza; banner de validacion por tipo y bloqueo de impresion con diferencias. Antes: Flete enlazado del Cubicaje (gamasur_flete + Firebase gamasur/flete) o manual ignorando cubicaje; utilidad de flete % que suma, cliente solo ve resultado; dona interna material/utilidad/flete/IVA/descuento; numero de cotizacion editable; RFC/RESICO emisor fuera de documentos; sin ajuste manual en General. Sobrescribir no clonar: importar tabla resetea todos los paneles y extras; precios solo visibles desde Gestor (compra sin IVA) con % de preset encima; utilidad interna en Cotización no imprimible; vigencia nunca vencida; merge de estado y sello _ts","historial":["v9 2026-12-18 sobrescribir/importar reset, precios Gestor, utilidad interna","v8 tabla ZWCAD/Excel, sync Firebase, despiece a Logística 3D"],"ordenes":"No cambiar diseño de formatos/PDF. Datos registrados sagrados. Importar sobrescribe paneles. Precios se editan solo en Gestor. Utilidad interna nunca en PDF.","arquitectura":"HTML único; STATE en localStorage cuantif_makros_v8 + Firebase gamasur/cuantificador; despiece gamasur_despiece + gamasur/despiece; precios gamasur_data + gamasur/db","pendientes":["Login antes de uso público real","Resumen Ejecutivo Modo Tabla ya incluido en aggregateAll"],"riesgos":["Firebase sin login: quien tenga el link ve/edita","Áreas y tabla manual se suman: importar resetea ambas"]}
 </script>
 </body>
 </html>
