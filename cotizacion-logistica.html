@@ -457,10 +457,11 @@
     }
     let tCam=0,tRem=0,tTot=0,tPeso=0;
     tb.innerHTML = VIAJES.map(r=>{
-      const tot=r.cam+r.rem; tCam+=r.cam; tRem+=r.rem; tTot+=tot; tPeso+=r.peso;
+      const reps=r.reps||1;
+      const tot=r.cam+r.rem; tCam+=r.cam*reps; tRem+=r.rem*reps; tTot+=tot*reps; tPeso+=r.peso*reps;
       const flete = r.tipo==='c' ? val('fleteCompleto') : val('fleteParcial');
       return '<tr class="'+(r.tipo==='p'?'partial':'')+'">'+
-        '<td class="l"><span class="viaje-b">Viaje '+r.v+'</span>'+(r.tipo==='p'?' · parcial':'')+'</td>'+
+        '<td class="l"><span class="viaje-b">Viaje'+(reps>1?'s '+r.v+'–'+r.hasta+' ×'+reps:' '+r.v)+'</span>'+(r.tipo==='p'?' · parcial':'')+'</td>'+
         '<td>'+numf(r.cam)+'</td>'+
         '<td>'+(r.rem?numf(r.rem):'—')+'</td>'+
         '<td><b>'+numf(tot)+'</b></td>'+
@@ -470,7 +471,7 @@
         '<td class="r">'+mxn0(flete)+'</td></tr>';
     }).join('');
     set('tCam',numf(tCam)); set('tRem',numf(tRem)); set('tTot',numf(tTot)); set('tPeso',numf(tPeso)+' kg');
-    set('tagResumen', numf(PIEZAS||tTot)+' piezas · '+VIAJES.length+' viajes');
+    set('tagResumen', numf(PIEZAS||tTot)+' piezas · '+numf(VIAJES.reduce((s,r)=>s+(r.reps||1),0))+' viajes');
   }
 
   /* ---- Recálculo de costos (sin cambios de lógica) ---- */
@@ -528,8 +529,8 @@
     VIAJES = payload.viajes;
     PIEZAS = payload.totalPiezas || 0;
 
-    const nCompletos = VIAJES.filter(v=>v.tipo==='c').length;
-    const nParciales = VIAJES.filter(v=>v.tipo==='p').length;
+    const nCompletos = VIAJES.filter(v=>v.tipo==='c').reduce((s,v)=>s+(v.reps||1),0);
+    const nParciales = VIAJES.filter(v=>v.tipo==='p').reduce((s,v)=>s+(v.reps||1),0);
     document.getElementById('numCompletos').value = nCompletos;
     document.getElementById('numParciales').value = nParciales;
     if(payload.costoCamRem)  document.getElementById('fleteCompleto').value = payload.costoCamRem;

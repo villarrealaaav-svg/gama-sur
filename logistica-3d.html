@@ -519,7 +519,7 @@ function buildSB(){
       <div><div style="font-size:11px;font-weight:700;color:var(--ink)">${b.shape==='cylinder'?'🧻':b.deco==='L'?'🔲':'📦'} ${b.label}</div>
         <span class="hd" style="color:var(--ink)">${b.dx.toFixed(2)}×${b.dz.toFixed(2)}×${b.dy.toFixed(2)}m${b.pzs?' · '+b.pzs+'pz':''}</span></div>
       <input type="number" id="${b.inp}" min="0" max="999" value="${boxQty[b.code]||0}"
-             oninput="updateBox('${b.code}',this.value)"
+             oninput="updateBox('${b.code}',this.value)" max="1000000000"
              style="border-color:${b.hex}66;color:var(--ink)">
       <span class="hd">${b.unidad}</span>`;
     bt.appendChild(row);
@@ -544,7 +544,7 @@ function renderMedidas(code){
       <input class="ni" type="number" step=".05" min=".5" max="15" value="${m.largo}"
              oninput="updateMedida('${code}',${i},'largo',this.value)">
       <span class="lblm">×</span>
-      <input class="ni" type="number" step="1" min="0" max="999" value="${m.qty}"
+      <input class="ni" type="number" step="1" min="0" max="1000000000" value="${m.qty}"
              oninput="updateMedida('${code}',${i},'qty',this.value)">
       ${medidas[code].length>1?`<button class="del-m" onclick="removeMedida('${code}',${i})" title="Eliminar">×</button>`:''}
     `;
@@ -553,13 +553,13 @@ function renderMedidas(code){
 }
 
 function updateBox(code, val){
-  boxQty[code] = Math.max(0, Math.floor(parseFloat(val)) || 0);
+  boxQty[code] = Math.min(1000000000, Math.max(0, Math.floor(parseFloat(val)) || 0));
   publicarCubicajeConfig(); autoCalcular();
 }
 let _autoCalcT = null;
 function autoCalcular(){ // recalcula solo al editar, sin boton y sin alertas
   clearTimeout(_autoCalcT);
-  _autoCalcT = setTimeout(() => { try { calcular(true); } catch(e){ console.warn('calcular:', e); } }, 300);
+  _autoCalcT = setTimeout(() => { try { calcular(true); } catch(e){ console.warn('calcular:', e); } }, 600); // debounce: no recalcular en cada tecla
 }
 let _cubCfgTs = 0;
 function publicarCubicajeConfig(){
@@ -593,7 +593,7 @@ let _medidasDirty=false, _despSig='', _despTs=0, _pubDespT=null;
 function updateMedida(code,i,field,val){
   const v=parseFloat(val)||0;
   if(field==='largo') medidas[code][i].largo=Math.max(.1,v);
-  else medidas[code][i].qty=Math.max(0,Math.floor(v));
+  else medidas[code][i].qty=Math.min(1000000000,Math.max(0,Math.floor(v))); // tope sano, sin congelar
   _medidasDirty=true; publicarDespieceCubicaje(); autoCalcular();
 }
 /* ESPEJO: editar aqui escribe el despiece compartido; el Cuantificador lo
@@ -633,36 +633,33 @@ function publicarDespieceCubicaje(){
 /* ============================================================
    LEER ÍTEMS
    ============================================================ */
-function leerItems(){
-  const items=[];
-  // Paneles (láminas): dx=largo, dy=espesor, dz=ancho
+const MAX_QTY = 1000000000; // tope sano por renglón
+function leerGrupos(){
+  const map = new Map();
+  const add = g => {
+    const qty = Math.min(MAX_QTY, Math.max(0, Math.floor(Number(g.qty)) || 0));
+    if (!qty) return;
+    const k = g.code+'|'+g.dx+'|'+g.dy+'|'+g.dz;
+    const prev = map.get(k);
+    if (prev) prev.qty = Math.min(MAX_QTY, prev.qty + qty);
+    else map.set(k, { ...g, qty });
+  };
   CAT.forEach(p=>{
     medidas[p.code].forEach(m=>{
-      const qty=Math.max(0,Math.floor(m.qty)||0);
       const larg=Math.max(.1,m.largo||p.defL);
-      for(let i=0;i<qty;i++){
-        items.push({code:p.code,kind:'panel',
-                    dx:larg, dy:p.esp, dz:p.ancho,
-                    largo:larg, ancho:p.ancho, esp:p.esp,
-                    hex:p.hex,c3:p.c3, deco:null,
-                    peso:larg*p.ancho*p.esp*p.dens});
-      }
+      add({code:p.code,kind:'panel',dx:larg,dy:p.esp,dz:p.ancho,
+           largo:larg,ancho:p.ancho,esp:p.esp,hex:p.hex,c3:p.c3,deco:null,
+           peso:larg*p.ancho*p.esp*p.dens,qty:m.qty});
     });
   });
-  // Productos paletizados (cajas): captura por # pallets/bolsas
   BOXES.forEach(b=>{
-    const q=Math.max(0,Math.floor(boxQty[b.code])||0);
-    for(let i=0;i<q;i++){
-      items.push({code:b.code,kind:'box',
-                  dx:b.dx, dy:b.dy, dz:b.dz,
-                  hex:b.hex,c3:b.c3, deco:b.deco, label:b.label, pzs:b.pzs,
-                  peso:b.peso, shape:b.shape});
-    }
+    add({code:b.code,kind:'box',dx:b.dx,dy:b.dy,dz:b.dz,hex:b.hex,c3:b.c3,
+         deco:b.deco,label:b.label,pzs:b.pzs,peso:b.peso,shape:b.shape,qty:boxQty[b.code]});
   });
-  return items;
+  return Array.from(map.values());
 }
 
-function ordenar(items){
+function ordenar(items){ // grupos, no piezas expandidas
   const est=document.getElementById('est').value;
   const a=[...items];
   if(est==='L') a.sort((x,y)=>y.dx-x.dx||y.dy-x.dy);
@@ -704,192 +701,185 @@ H-Hc│                  ├──────────┘  ← Y=H_cab=H-Hc 
    base (altura ya ocupada bajo su huella) sea la más baja y el tope no
    pase el techo. Reserva el ANCHO REAL de la pieza (multi-columna) →
    ya no se traslapan los pallets anchos (1.20m) ni los productos nuevos. */
-function pack(itemsSorted, jaula, pesoMax, withCopete=false){
+function pack(groups, jaula, pesoMax, withCopete=false){
   const{L,A,H}=jaula;
   const EPS=.004, CELL=.10;
   const Lcop = withCopete ? VEH.cop.L : 0;
   const Hcop = VEH.cop.H;
-  const totL = L + Lcop;                       // longitud total = jaula + copete (continua)
+  const totL = L + Lcop;
   const nx=Math.max(1,Math.round(totL/CELL));
   const nz=Math.max(1,Math.round(A/CELL));
-  const xCop=Math.round(L/CELL);               // primer índice de la zona copete
-  const shelf=Math.max(0,H-Hcop);              // piso del copete (sobre la cabina)
-
-  // Un solo heightmap. La zona copete arranca con piso elevado = shelf
-  // (no hay suelo a Y=0 sobre la cabina). Así NO hay pared divisoria:
-  // una pieza larga apoyada a esa altura cruza de la jaula al copete.
+  const xCop=Math.round(L/CELL);
+  const shelf=Math.max(0,H-Hcop);
   const hmap=new Float32Array(nx*nz);
   if(withCopete){
     for(let iz=0;iz<nz;iz++){const ro=iz*nx;for(let ix=xCop;ix<nx;ix++)hmap[ro+ix]=shelf;}
   }
-
-  const placed=[]; let pesoAcum=0;
-
-  // Buffers reutilizables para el máximo deslizante 2D (1 alloc por pack, no por pieza)
-  const Hbuf=new Float32Array(nx*nz);   // máx ventana horizontal (fdx) por fila
-  const Wbuf=new Float32Array(nx*nz);   // máx ventana 2D (fdx×fdz) por celda
-  const dqX=new Int32Array(nx);         // deque monótona (índices) eje X
-  const dqZ=new Int32Array(nz);         // deque monótona (índices) eje Z
-
-  /* Misma búsqueda que antes (base = altura ocupada bajo la huella, la más baja
-     que no pase el techo, en orden iz,ix), pero la altura bajo la huella se obtiene
-     con máximo deslizante en vez de recorrer la huella en cada celda. Resultado idéntico. */
-  function findSpot(it){
-    const fdx=Math.max(1,Math.ceil(it.dx/CELL - 1e-6));
-    const fdz=Math.max(1,Math.ceil(it.dz/CELL - 1e-6));
-    if(fdx>nx||fdz>nz) return null;
-    const lastX=nx-fdx, lastZ=nz-fdz;
-
-    // Paso 1 — máx deslizante horizontal (ventana fdx) por fila → Hbuf[z*nx+ix], ix∈[0..lastX]
-    for(let z=0;z<nz;z++){
-      const ro=z*nx; let head=0,tail=0;
-      for(let x=0;x<nx;x++){
-        const v=hmap[ro+x];
-        while(tail>head && hmap[ro+dqX[tail-1]]<=v) tail--;
-        dqX[tail++]=x;
-        while(dqX[head] <= x-fdx) head++;
-        if(x>=fdx-1) Hbuf[ro + (x-fdx+1)] = hmap[ro+dqX[head]];
+  const Hbuf=new Float32Array(nx*nz), Wbuf=new Float32Array(nx*nz);
+  const dqX=new Int32Array(nx), dqZ=new Int32Array(nz);
+  const occ=new Uint8Array(nx*nz);
+  const placed=[], rest=[];
+  let pesoAcum=0, placedCount=0, volUtil=0;
+  // Agrupado por capas: cada grupo idéntico se coloca por capa completa
+  // sobre el heightmap, sin expandir cantidades. Solo al abrir el 3D.
+  for(const g of groups){
+    let qty=g.qty;
+    const fdx=Math.max(1,Math.ceil(g.dx/CELL-1e-6));
+    const fdz=Math.max(1,Math.ceil(g.dz/CELL-1e-6));
+    while(qty>0){
+      if(fdx>nx||fdz>nz) break;
+      if(g.peso>0 && pesoAcum+g.peso>pesoMax+1e-6) break;
+      const lastX=nx-fdx, lastZ=nz-fdz;
+      for(let z=0;z<nz;z++){const ro=z*nx;let head=0,tail=0;
+        for(let x=0;x<nx;x++){const v=hmap[ro+x];
+          while(tail>head&&hmap[ro+dqX[tail-1]]<=v)tail--;
+          dqX[tail++]=x;while(dqX[head]<=x-fdx)head++;
+          if(x>=fdx-1)Hbuf[ro+x-fdx+1]=hmap[ro+dqX[head]];}}
+      for(let ix=0;ix<=lastX;ix++){let head=0,tail=0;
+        for(let z=0;z<nz;z++){const v=Hbuf[z*nx+ix];
+          while(tail>head&&Hbuf[dqZ[tail-1]*nx+ix]<=v)tail--;
+          dqZ[tail++]=z;while(dqZ[head]<=z-fdz)head++;
+          if(z>=fdz-1)Wbuf[(z-fdz+1)*nx+ix]=Hbuf[dqZ[head]*nx+ix];}}
+      let minBase=Infinity;
+      for(let iz=0;iz<=lastZ;iz++)for(let ix=0;ix<=lastX;ix++){
+        const base=Wbuf[iz*nx+ix];
+        if(base+g.dy<=H+EPS&&base<minBase)minBase=base;
       }
-    }
-    // Paso 2 — máx deslizante vertical (ventana fdz) por columna → Wbuf[iz*nx+ix]
-    for(let ix=0; ix<=lastX; ix++){
-      let head=0,tail=0;
-      for(let z=0;z<nz;z++){
-        const v=Hbuf[z*nx+ix];
-        while(tail>head && Hbuf[dqZ[tail-1]*nx+ix]<=v) tail--;
-        dqZ[tail++]=z;
-        while(dqZ[head] <= z-fdz) head++;
-        if(z>=fdz-1) Wbuf[(z-fdz+1)*nx+ix] = Hbuf[dqZ[head]*nx+ix];
-      }
-    }
-    // Paso 3 — elegir la base mínima válida (mismo orden y desempate que el original)
-    const lim=H+EPS;
-    let best=Infinity,bx=-1,bz=-1;
-    for(let iz=0; iz<=lastZ; iz++){
-      const wro=iz*nx;
-      for(let ix=0; ix<=lastX; ix++){
-        const base=Wbuf[wro+ix];
-        if(base+it.dy<=lim && base<best){
-          best=base;bx=ix;bz=iz;
-          if(base<=1e-9){iz=lastZ+1;break;}   // nada mejor que el piso
+      if(!isFinite(minBase))break;
+      occ.fill(0);
+      const sel=[];
+      for(let iz=0;iz<=lastZ&&sel.length<qty;iz++)
+        for(let ix=0;ix<=lastX&&sel.length<qty;ix++){
+          if(Math.abs(Wbuf[iz*nx+ix]-minBase)>1e-6)continue;
+          if(g.peso>0&&pesoAcum+(sel.length+1)*g.peso>pesoMax+1e-6)break;
+          let free=true;
+          for(let zz=iz;zz<iz+fdz&&free;zz++)
+            for(let xx=ix;xx<ix+fdx;xx++)if(occ[zz*nx+xx]){free=false;break;}
+          if(!free)continue;
+          for(let zz=iz;zz<iz+fdz;zz++)
+            for(let xx=ix;xx<ix+fdx;xx++)occ[zz*nx+xx]=1;
+          sel.push({bx:ix,bz:iz});
         }
+      if(!sel.length)break;
+      const nt=minBase+g.dy;
+      for(const c of sel){
+        placed.push({it:g,qty:1,x:c.bx*CELL,y:minBase,z:c.bz*CELL});
+        for(let zz=c.bz;zz<c.bz+fdz;zz++)
+          for(let xx=c.bx;xx<c.bx+fdx;xx++)hmap[zz*nx+xx]=nt;
       }
+      pesoAcum+=sel.length*g.peso;
+      volUtil+=sel.length*g.dx*g.dy*g.dz;
+      placedCount+=sel.length;
+      qty-=sel.length;
     }
-    if(bx<0) return null;
-    return {base:best,bx,bz,fdx,fdz};
+    if(qty>0)rest.push({...g,qty});
   }
-
-  // Salto por grupo idéntico: el heightmap solo SUBE, así que si una pieza de cierto
-  // tamaño ya no cabe en este vehículo, ninguna idéntica cabrá → se omiten sin re-escanear.
-  // (Exacto: no cambia qué piezas se colocan, solo evita escaneos inútiles.)
-  const failedSize=new Set();
-  for(const it of itemsSorted){
-    if(pesoAcum+it.peso>pesoMax+1e-6) continue;     // tope de peso del vehículo
-    const sig=it.dx+'|'+it.dy+'|'+it.dz;
-    if(failedSize.has(sig)) continue;               // tamaño ya descartado en este vehículo
-    const s=findSpot(it);
-    if(!s){ failedSize.add(sig); continue; }
-    placed.push({it,x:s.bx*CELL,y:s.base,z:s.bz*CELL});
-    const nt=s.base+it.dy;
-    for(let zz=s.bz;zz<s.bz+s.fdz;zz++){const ro=zz*nx;for(let xx=s.bx;xx<s.bx+s.fdx;xx++)hmap[ro+xx]=nt;}
-    pesoAcum+=it.peso;
-  }
-
-  const placedSet=new Set(placed.map(p=>p.it));
-  const noPlaced=itemsSorted.filter(it=>!placedSet.has(it));
-  const volUtil=placed.reduce((s,c)=>s+c.it.dx*c.it.dy*c.it.dz,0);
   const volTotal=L*A*H+(withCopete?Lcop*A*Hcop:0);
-  return{placed,noPlaced,pesoTotal:pesoAcum,util:volUtil/volTotal};
+  return{placed,placedCount,noPlaced:rest,pesoTotal:pesoAcum,volumen:volUtil,util:volTotal?volUtil/volTotal:0};
 }
+
 
 /* ============================================================
    MULTI-VEHÍCULO
    ============================================================ */
 function calcular(auto){
-  const todos=ordenar(leerItems());
-  if(!todos.length){
+  const grupos=ordenar(leerGrupos());
+  const totalItems=grupos.reduce((sum,g)=>sum+g.qty,0);
+  if(!totalItems){
     if(!auto) alert('Ingresa al menos una pieza.');
     lastReport=null;
     ['s1','s2','s3','s4','s5'].forEach(id=>{ const el=document.getElementById(id); if(el) el.textContent='—'; });
     const vjl0=document.getElementById('vjl'); if(vjl0) vjl0.innerHTML='';
     return;
   }
-
-  const viajes=[];
-  let rest=todos;
-  let nV=1,guard=0;
-
-  while(rest.length>0&&guard<1000){
-    guard++;
-    const antes=rest.length;
+  const volumen=grupos.reduce((sum,g)=>sum+g.qty*g.dx*g.dy*g.dz,0);
+  const etapas=[];
+  let rest=grupos, totalViajes=0, totalCosto=0, piezasColocadas=0,
+      pesoTotal=0, utilSum=0, vehiculos=0, guard=0;
+  // Etapas: un par representativo se repite por fórmula; el 3D dibuja
+  // solo representantes, nunca miles de viajes ni piezas expandidas.
+  while(rest.length>0&&guard++<10000){
     const rC=pack(rest,{L:VEH.cam.L,A:VEH.cam.A,H:VEH.cam.H},VEH.cam.pesoMax,true);
-    if(rC.placed.length>0){viajes.push({id:nV,tipo:'cam',...rC});rest=rC.noPlaced;}
-    if(!rest.length) break;
-    const rR=pack(rest,{L:VEH.rem.L,A:VEH.rem.A,H:VEH.rem.H},VEH.rem.pesoMax,false);
-    if(rR.placed.length>0){viajes.push({id:nV,tipo:'rem',...rR});rest=rR.noPlaced;}
-    nV++;
-    if(rest.length===antes) break;
+    const rR=rC.noPlaced.length
+      ? pack(rC.noPlaced,{L:VEH.rem.L,A:VEH.rem.A,H:VEH.rem.H},VEH.rem.pesoMax,false) : null;
+    const cons=new Map();
+    [rC,rR].forEach(r=>{ if(r) r.placed.forEach(pl=>{
+      const k=pl.it.code+'|'+pl.it.dx+'|'+pl.it.dy+'|'+pl.it.dz;
+      cons.set(k,(cons.get(k)||0)+pl.qty); }); });
+    if(!cons.size)break;
+    let reps=Infinity;
+    for(const g of rest){
+      const c=cons.get(g.code+'|'+g.dx+'|'+g.dy+'|'+g.dz)||0;
+      if(c>0)reps=Math.min(reps,Math.floor(g.qty/c));
+    }
+    if(!isFinite(reps)||reps<1)reps=1;
+    const hasCam=rC.placedCount>0, hasRem=!!(rR&&rR.placedCount>0);
+    const costoViaje=(hasCam&&hasRem)?COSTO.camRem:hasCam?COSTO.camSolo:(COSTO.camRem-COSTO.camSolo);
+    etapas.push({desde:totalViajes+1,hasta:totalViajes+reps,reps,costoViaje,
+                 par:{cam:hasCam?rC:null,rem:hasRem?rR:null}});
+    totalViajes+=reps; totalCosto+=reps*costoViaje;
+    piezasColocadas+=reps*(rC.placedCount+(rR?rR.placedCount:0));
+    pesoTotal+=reps*(rC.pesoTotal+(rR?rR.pesoTotal:0));
+    utilSum+=reps*((hasCam?rC.util:0)+(hasRem?rR.util:0));
+    vehiculos+=reps*((hasCam?1:0)+(hasRem?1:0));
+    rest=rest.map(g=>({...g,qty:g.qty-reps*(cons.get(g.code+'|'+g.dx+'|'+g.dy+'|'+g.dz)||0)}))
+             .filter(g=>g.qty>0);
   }
+  const sinColocar=rest.reduce((sum,g)=>sum+g.qty,0);
+  const utilPromedio=vehiculos?Math.round(utilSum/vehiculos*100):0;
 
-  // Agrupar por viaje real (id) → camión y/o remolque
-  const pares={};
-  viajes.forEach(v=>{(pares[v.id]=pares[v.id]||{})[v.tipo]=v;});
-  const ids=Object.keys(pares).map(Number).sort((a,b)=>a-b);
-
-  // Costo de flete por viaje
-  const tripCosto={}; let totalCosto=0;
-  ids.forEach(id=>{
-    const hasCam=!!pares[id].cam, hasRem=!!pares[id].rem;
-    const c = (hasCam&&hasRem) ? COSTO.camRem : hasCam ? COSTO.camSolo : (COSTO.camRem-COSTO.camSolo);
-    tripCosto[id]=c; totalCosto+=c;
-  });
-
-  document.getElementById('s1').textContent=todos.length;
-  document.getElementById('s2').textContent=ids.length;
-  document.getElementById('s3').textContent=viajes.length?Math.round(viajes.reduce((s,v)=>s+v.util,0)/viajes.length*100)+'%':'—';
-  document.getElementById('s4').textContent=viajes.length?Math.round(viajes.reduce((s,v)=>s+v.pesoTotal,0)).toLocaleString('es-MX'):'—';
-  document.getElementById('s5').textContent=ids.length?'$'+totalCosto.toLocaleString('es-MX'):'—';
+  document.getElementById('s1').textContent=totalItems.toLocaleString('es-MX');
+  document.getElementById('s2').textContent=totalViajes.toLocaleString('es-MX');
+  document.getElementById('s3').textContent=vehiculos?utilPromedio+'%':'—';
+  document.getElementById('s4').textContent=vehiculos?Math.round(pesoTotal).toLocaleString('es-MX'):'—';
+  document.getElementById('s5').textContent=totalViajes?'$'+totalCosto.toLocaleString('es-MX'):'—';
 
   const vjl=document.getElementById('vjl');
   vjl.innerHTML='';
-  ids.forEach(id=>{
-    const par=pares[id];
+  etapas.forEach((et,idx)=>{
     const card=document.createElement('div');
     card.className='vjc cam';
-    let html=`<div class="vjh">🚚 Viaje ${id}`+
-      `<span style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--ok);font-weight:700">$${tripCosto[id].toLocaleString('es-MX')}</span></div>`;
+    const titulo=et.reps>1
+      ? '🚚 Viajes '+et.desde.toLocaleString('es-MX')+'–'+et.hasta.toLocaleString('es-MX')+' · ×'+et.reps.toLocaleString('es-MX')+' mismo acomodo'
+      : '🚚 Viaje '+et.desde;
+    let html='<div class="vjh">'+titulo+
+      '<span style="margin-left:auto;font-family:\'JetBrains Mono\',monospace;font-size:11px;color:var(--ok);font-weight:700">$'+et.costoViaje.toLocaleString('es-MX')+(et.reps>1?' c/u':'')+'</span></div>';
     [['cam','🚛 Camión+copete'],['rem','🔗 Remolque']].forEach(([tp,nombre])=>{
-      const v=par[tp]; if(!v) return;
+      const v=et.par[tp]; if(!v) return;
       const agr={};
       v.placed.forEach(c=>{
         const k=c.it.code+(c.it.kind==='panel'?'@'+c.it.dx.toFixed(2):'');
-        agr[k]=(agr[k]||0)+1;
+        agr[k]=(agr[k]||0)+c.qty;
       });
       const chips=Object.entries(agr).map(([k,cnt])=>{
         const col=colorOf(k.split('@')[0]);
-        return`<span class="ch" style="background:${col}30;color:${col};border-color:${col}60">${k}×${cnt}</span>`;
+        return '<span class="ch" style="background:'+col+'30;color:'+col+';border-color:'+col+'60">'+k+'×'+cnt+'</span>';
       }).join('');
-      html+=`<div style="margin-top:5px;font-size:9px;color:var(--soft);font-weight:600">${nombre} · ${Math.round(v.util*100)}%${v.pesoTotal?' · '+Math.round(v.pesoTotal)+'kg':''}`+
-            `<button class="fill-btn" onclick="sugerirRelleno(${id},'${tp}',this)" title="Estimar qué más material cabría en el espacio/peso libre de esta unidad">💡 relleno</button></div>`+
-            `<div class="vji">${chips}</div>`+
-            `<div id="relleno-${id}-${tp}"></div>`;
+      html+='<div style="margin-top:5px;font-size:9px;color:var(--soft);font-weight:600">'+nombre+' · '+Math.round(v.util*100)+'%'+(v.pesoTotal?' · '+Math.round(v.pesoTotal)+'kg':'')+
+            '<button class="fill-btn" onclick="sugerirRelleno('+idx+',\''+tp+'\',this)" title="Estimar qué más material cabría en el espacio/peso libre de esta unidad">💡 relleno</button></div>'+
+            '<div class="vji">'+chips+'</div>'+
+            '<div id="relleno-'+idx+'-'+tp+'"></div>';
     });
     card.innerHTML=html;
     vjl.appendChild(card);
   });
-  if(rest.length>0){
+  if(sinColocar>0){
     const d=document.createElement('div');d.className='vjc';d.style.borderLeft='3px solid var(--danger)';
-    d.innerHTML=`<div class="vjh" style="color:var(--danger)">⚠ Sin colocar: ${rest.length} pzas</div>`;
+    d.innerHTML='<div class="vjh" style="color:var(--danger)">⚠ Sin colocar: '+sinColocar.toLocaleString('es-MX')+' pzas</div>';
     vjl.appendChild(d);
   }
-  dibujar3D(viajes);
+  if(totalItems>1000000){
+    const d=document.createElement('div');d.className='vjc';d.style.borderLeft='3px solid var(--danger)';
+    d.innerHTML='<div class="vjh" style="color:var(--danger)">⚠ Cantidad muy grande: revisa que no sobren ceros. Cálculo agrupado, 3D solo representativo.</div>';
+    vjl.appendChild(d);
+  }
+  dibujar3D(etapas);
 
-  lastReport = {
-    pares, ids, tripCosto, totalCosto,
-    totalPzas: todos.length,
-    utilPromedio: viajes.length ? Math.round(viajes.reduce((s,v)=>s+v.util,0)/viajes.length*100) : 0,
-    pesoTotal: viajes.length ? Math.round(viajes.reduce((s,v)=>s+v.pesoTotal,0)) : 0,
-    sinColocar: rest.length,
+  lastReport={
+    etapas,totalViajes,totalCosto,
+    totalPzas:totalItems,piezasColocadas,
+    utilPromedio,pesoTotal:Math.round(pesoTotal),
+    volumen:Math.round(volumen*100)/100,sinColocar,
   };
   publicarFlete();
 }
@@ -899,9 +889,11 @@ function calcular(auto){
 function publicarFlete(){
   if(!lastReport || !(lastReport.totalCosto>0)) return; // un 0 nunca sobrescribe el flete
   const payload = { ts: Date.now(), source:'cubicaje',
-    total: lastReport.totalCosto, viajes: lastReport.ids.length,
+    total: lastReport.totalCosto, viajes: lastReport.totalViajes,
     piezas: lastReport.totalPzas, paneles: panelesMedidas().reduce((s,x)=>s+x.qty,0),
-    peso: lastReport.pesoTotal };
+    peso: lastReport.pesoTotal, volumen: lastReport.volumen||0, util: lastReport.utilPromedio||0,
+    sinColocar: lastReport.sinColocar||0,
+    aviso: lastReport.totalPzas>1000000 ? 'Cantidad muy grande ('+lastReport.totalPzas.toLocaleString('es-MX')+' piezas): revisa que no sobren ceros. El cálculo es numérico agrupado.' : '' };
   try{ localStorage.setItem('gamasur_flete', JSON.stringify(payload)); }catch(e){}
   if(typeof fireDbLog !== 'undefined' && fireDbLog){
     try{ fireDbLog.ref('gamasur/flete').set(payload).catch(()=>{}); }catch(e){}
@@ -915,9 +907,9 @@ function publicarFlete(){
    prueba, y mide cuántos candidatos extra caben. Solo estimación,
    no modifica el cálculo real ni el 3D.
    ============================================================ */
-function sugerirRelleno(id, tp, btnEl){
-  const v = (lastReport && lastReport.pares[id]) ? lastReport.pares[id][tp] : null;
-  const out = document.getElementById('relleno-'+id+'-'+tp);
+function sugerirRelleno(idx, tp, btnEl){
+  const v = (lastReport && lastReport.etapas[idx]) ? lastReport.etapas[idx].par[tp] : null;
+  const out = document.getElementById('relleno-'+idx+'-'+tp);
   if(!v || !out) return;
   if(btnEl){ btnEl.disabled=true; btnEl.textContent='Calculando…'; }
   setTimeout(()=>{
@@ -964,9 +956,14 @@ function sugerirRelleno(id, tp, btnEl){
       const porPeso = c.item.peso>0 ? Math.ceil(pesoLibre/c.item.peso) : porVolumen;
       // Cota superior real (volumen o peso, lo que limite primero) + margen, tope de seguridad 4000
       const maxProbe = Math.min(4000, Math.max(20, Math.min(porVolumen,porPeso) + 20));
-      const probe=realItems.concat(new Array(maxProbe).fill(c.item));
-      const r=pack(probe, jaula, pesoMax, withCopete);
-      const extra=r.placed.length-realItems.length;
+      const probeMap=new Map();
+      realItems.forEach(it=>{ const k=it.code+'|'+it.dx+'|'+it.dy+'|'+it.dz;
+        const prev=probeMap.get(k); if(prev)prev.qty++; else probeMap.set(k,{...it,qty:1}); });
+      const ck=c.item.code+'|'+c.item.dx+'|'+c.item.dy+'|'+c.item.dz;
+      const cprev=probeMap.get(ck);
+      if(cprev)cprev.qty+=maxProbe; else probeMap.set(ck,{...c.item,qty:maxProbe});
+      const r=pack(ordenar(Array.from(probeMap.values())), jaula, pesoMax, withCopete);
+      const extra=r.placedCount-realItems.length;
       if(extra>0){
         let txt='≈<b>'+extra+'</b> '+c.unidad+' más de '+c.label;
         if(c.m2ea) txt+=' · ≈'+(extra*c.m2ea).toFixed(1)+' m² adicionales';
@@ -1236,59 +1233,67 @@ let xray=false;
 
 function limpiar(){grps.forEach(g=>sc.remove(g));grps=[];meshes=[];}
 
-function dibujar3D(viajes){
+/* Instancias para representantes con muchas piezas: un InstancedMesh
+   por tipo/medida en vez de un objeto por pieza. */
+function agregarInstancias(gv,placed,xOff,platY){
+  const grupos=new Map();
+  placed.slice(0,12000).forEach(col=>{
+    const it=col.it;
+    const k=(it.shape||'')+'|'+it.code+'|'+it.dx+'|'+it.dy+'|'+it.dz+'|'+it.c3;
+    if(!grupos.has(k))grupos.set(k,[]);
+    grupos.get(k).push(col);
+  });
+  const m4=new THREE.Matrix4(), q=new THREE.Quaternion(),
+        e=new THREE.Euler(), v=new THREE.Vector3(), sc1=new THREE.Vector3(1,1,1);
+  grupos.forEach(cols=>{
+    const it=cols[0].it;
+    const geo=it.shape==='cylinder'?cylGeo(it.dx,it.dy):panelGeo(it.dx,it.dy,it.dz);
+    const inst=new THREE.InstancedMesh(geo,panelMat(it.c3),cols.length);
+    cols.forEach((col,i)=>{
+      e.set(0,0,it.shape==='cylinder'?Math.PI/2:0); q.setFromEuler(e);
+      v.set(xOff+col.x+it.dx/2, platY+.06+col.y+it.dy/2, col.z+it.dz/2);
+      m4.compose(v,q,sc1); inst.setMatrixAt(i,m4);
+    });
+    inst.instanceMatrix.needsUpdate=true;
+    inst.userData={tip:it.code+' · '+cols.length+' piezas (instancias)'};
+    gv.add(inst); meshes.push(inst);
+  });
+}
+function dibujar3D(etapas){
   limpiar();
   const LcJ=VEH.cam.L,LrJ=VEH.rem.L,GAP=1.2;
-  const LCop = VEH.cop.L;
-  // Total X: remolque + enganche + jaula camión + copete
+  const LCop=VEH.cop.L;
   const totalX=LrJ+GAP+LcJ+LCop;
   const centX=-totalX/2;
   const R=RW.R,platY=R*2+.06;
   const espacioZ=Math.max(VEH.cam.A,VEH.rem.A)+2.2;
-
-  const pares={};
-  viajes.forEach(v=>{if(!pares[v.id])pares[v.id]={};pares[v.id][v.tipo]=v;});
-  const ids=Object.keys(pares).map(Number).sort((a,b)=>a-b);
-
-  // Con muchas piezas, la animación de bajada satura → colocar directo
-  const totalPlaced=viajes.reduce((s,v)=>s+v.placed.length,0);
-  const doAnim = totalPlaced<=250;
-  SKIP_EDGES = totalPlaced>4000; // con decenas de miles de piezas, la mitad de objetos de escena = mucho más ligero
-
-  ids.forEach((id,idx)=>{
-    const par=pares[id];
+  // Solo representantes: máximo 12 pares en pantalla, aunque haya
+  // miles de viajes idénticos calculados por fórmula.
+  const visibles=(etapas||[]).slice(0,12);
+  const totalPlaced=visibles.reduce((sum,et)=>
+    sum+(et.par.cam?et.par.cam.placedCount:0)+(et.par.rem?et.par.rem.placedCount:0),0);
+  const doAnim=totalPlaced<=250;
+  SKIP_EDGES=totalPlaced>4000;
+  visibles.forEach((et,idx)=>{
     const gv=new THREE.Group();
     gv.position.x=centX;
-    gv.position.z=(idx-(ids.length-1)/2)*espacioZ;
-
-    // Camión (con copete)
+    gv.position.z=(idx-(visibles.length-1)/2)*espacioZ;
     const jc=mkJaula({L:VEH.cam.L,A:VEH.cam.A,H:VEH.cam.H},0x60a5fa,[LcJ*.16,LcJ*.86],true);
-    jc.position.x=0; gv.add(jc);
-
-    // Remolque (sin copete)
+    jc.position.x=0;gv.add(jc);
     const jr=mkJaula({L:VEH.rem.L,A:VEH.rem.A,H:VEH.rem.H},0xfbbf24,[LrJ*.14,LrJ*.82],false);
-    jr.position.x=-(LrJ+GAP); gv.add(jr);
-
-    // Enganche
+    jr.position.x=-(LrJ+GAP);gv.add(jr);
     const eng=mkBox(GAP,.10,.10,0x778899);
-    eng.position.set(-GAP/2,platY+.06,VEH.cam.A/2); gv.add(eng);
-
-    if(par.cam){
+    eng.position.set(-GAP/2,platY+.06,VEH.cam.A/2);gv.add(eng);
+    [['cam',0],['rem',-(LrJ+GAP)]].forEach(([tp,xOff])=>{
+      const v=et.par[tp]; if(!v)return;
+      if(v.placedCount>1500){ agregarInstancias(gv,v.placed,xOff,platY); return; }
       const antes=meshes.length;
-      par.cam.placed.forEach(col=>{const pm=mkPanel3D(col,0,platY);gv.add(pm);meshes.push(pm);});
-      if(doAnim) animBajar(meshes.slice(antes));
-    }
-    if(par.rem){
-      const antes=meshes.length;
-      const xOff=-(LrJ+GAP);
-      par.rem.placed.forEach(col=>{const pm=mkPanel3D(col,xOff,platY);gv.add(pm);meshes.push(pm);});
-      if(doAnim) animBajar(meshes.slice(antes));
-    }
-
+      v.placed.forEach(col=>{const pm=mkPanel3D(col,xOff,platY);gv.add(pm);meshes.push(pm);});
+      if(doAnim)animBajar(meshes.slice(antes));
+    });
     sc.add(gv);grps.push(gv);
   });
-
-  ang.r=Math.max(26,ids.length*12+22);tgt.r=ang.r;calcCam();
+  ang.r=Math.max(26,visibles.length*12+22);tgt.r=ang.r;calcCam();
 }
 
 function dibujarVacio(){
@@ -1599,23 +1604,23 @@ function loadDespiece(autoCalc){
 /* Payload de cotizacion: datos REALES del ultimo calculo (fletes, piezas, %carga, peso por viaje).
    Nunca precios/margen/IVA — esos quedan editables en la cotizacion misma. */
 function construirPayloadCotizacion(){
-  if(!lastReport || !lastReport.ids || !lastReport.ids.length) return null;
-  const viajes = lastReport.ids.map(id=>{
-    const par=lastReport.pares[id];
-    const camPz = par.cam ? par.cam.placed.length : 0;
-    const remPz = par.rem ? par.rem.placed.length : 0;
+  if(!lastReport || !lastReport.etapas || !lastReport.etapas.length) return null;
+  const viajes = lastReport.etapas.map(et=>{
+    const par=et.par;
+    const camPz = par.cam ? par.cam.placedCount : 0;
+    const remPz = par.rem ? par.rem.placedCount : 0;
     const pcam = par.cam ? par.cam.util : null;
     const prem = par.rem ? par.rem.util : null;
     const peso = Math.round((par.cam?par.cam.pesoTotal:0)+(par.rem?par.rem.pesoTotal:0));
     const tipo = (par.cam && par.rem) ? 'c' : 'p'; // c=completo (cam+rem), p=parcial (solo cam)
-    return {v:id, cam:camPz, rem:remPz, pcam, prem, peso, tipo};
+    return {v:et.desde, hasta:et.hasta, reps:et.reps, cam:camPz, rem:remPz, pcam, prem, peso, tipo};
   });
   const now=new Date();
   const folio='LOG-'+now.toISOString().slice(0,10).replace(/-/g,'')+'-'+String(now.getHours()).padStart(2,'0')+String(now.getMinutes()).padStart(2,'0');
   return {
     ts: now.getTime(), folio,
     totalPiezas: lastReport.totalPzas,
-    totalViajes: lastReport.ids.length,
+    totalViajes: lastReport.totalViajes,
     utilPromedio: lastReport.utilPromedio,
     pesoTotal: lastReport.pesoTotal,
     totalCostoReal: lastReport.totalCosto, // suma exacta ya calculada (para validar contra costo*cantidad)
@@ -1749,11 +1754,12 @@ function rptMaterialRows(){
   return any?rows:'<tr><td colspan="5" class="rpt-empty">Sin material capturado.</td></tr>';
 }
 function rptViajesHTML(){
-  if(!lastReport||!lastReport.ids.length) return '<div class="rpt-empty">Sin viajes calculados.</div>';
+  if(!lastReport||!lastReport.etapas.length) return '<div class="rpt-empty">Sin viajes calculados.</div>';
   let out='<div class="rpt-trips-grid">';
-  lastReport.ids.forEach(id=>{
-    const par=lastReport.pares[id];
-    const costo=lastReport.tripCosto[id];
+  lastReport.etapas.forEach(et=>{
+    const par=et.par;
+    const costo=et.costoViaje;
+    const id=et.reps>1 ? et.desde+'–'+et.hasta+' (×'+et.reps+' mismo acomodo)' : et.desde;
     out+='<div class="rpt-trip"><div class="rpt-trip-head">🚚 Viaje '+id+
       '<span class="rpt-trip-cost">$'+costo.toLocaleString('es-MX')+' MXN</span></div>';
     [['cam','Camión + copete'],['rem','Remolque']].forEach(([tp,nombre])=>{
@@ -1761,7 +1767,7 @@ function rptViajesHTML(){
       const agr={};
       v.placed.forEach(c=>{
         const k=c.it.code+(c.it.kind==='panel'?'@'+c.it.dx.toFixed(2):'');
-        agr[k]=(agr[k]||0)+1;
+        agr[k]=(agr[k]||0)+c.qty;
       });
       const rows=Object.entries(agr).map(([k,cnt])=>{
         const code=k.split('@')[0], largo=k.split('@')[1];
@@ -1790,7 +1796,7 @@ function rptBuildHTML(shots){
   const hasLogo=logoImg && logoImg.style.display!=='none' && logoImg.src;
   const kpis=[
     ['Total piezas', lastReport.totalPzas, 'paneles + pallets'],
-    ['Viajes', lastReport.ids.length, 'camión (+remolque)'],
+    ['Viajes', lastReport.totalViajes.toLocaleString('es-MX'), 'camión (+remolque)'],
     ['% Carga', lastReport.utilPromedio+'%', 'utilización promedio'],
     ['Peso total', lastReport.pesoTotal.toLocaleString('es-MX')+' kg', 'estimado'],
     ['Costo flete total', '$'+lastReport.totalCosto.toLocaleString('es-MX'), 'MXN · suma de viajes'],
@@ -1814,7 +1820,7 @@ function rptBuildHTML(shots){
   '</div>';
 }
 async function exportarReportePDF(){
-  if(!lastReport || !lastReport.ids || !lastReport.ids.length){
+  if(!lastReport || !lastReport.etapas || !lastReport.etapas.length){
     alert('Primero corre "⚡ Calcular acomodo" para generar el reporte.');
     return;
   }
@@ -1828,7 +1834,7 @@ async function exportarReportePDF(){
 </script>
 <div id="reportPDF"></div>
 <script type="application/json" id="gs-notas">
-{"version":"2026-12-18c","ultimoCambio":"2026-12-18 · EN VIVO: editar medidas/pallets/vehiculos/orden recalcula solo y publica flete+config; pallets persisten y se comparten con Cuantificador, que recalcula sin entrar al 3D. Antes ESPEJO antifallo: editar medidas publica despiece source=cubicaje y el Cuantificador lo aplica (M18 incluido); flete 0 nunca sobrescribe. Publica costo flete total a gamasur_flete + Firebase gamasur/flete para el Cuantificador. Medidas de vehículos desbloqueables; lo último sobrescribe en localStorage gamasur_vehiculos y persiste al recargar. Despiece vacío sobrescribe medidas (sin paneles ocultos).","historial":["2026-12-18 vehículos editables con candado, despiece sobrescribe"],"ordenes":"Sobrescribir, no clonar. No cambiar diseño aprobado.","arquitectura":"HTML único; despiece gamasur_despiece + Firebase gamasur/despiece; vehículos gamasur_vehiculos","pendientes":["Login antes de uso público real"],"riesgos":["Firebase sin login"]}
+{"version":"2026-12-18d","ultimoCambio":"2026-12-18 · AGRUPADO: cálculo por grupos/etapas sin expandir piezas, 3D solo representantes con instancias si son muchas, debounce y tope sano. Antes EN VIVO: editar medidas/pallets/vehiculos/orden recalcula solo y publica flete+config; pallets persisten y se comparten con Cuantificador, que recalcula sin entrar al 3D. Antes ESPEJO antifallo: editar medidas publica despiece source=cubicaje y el Cuantificador lo aplica (M18 incluido); flete 0 nunca sobrescribe. Publica costo flete total a gamasur_flete + Firebase gamasur/flete para el Cuantificador. Medidas de vehículos desbloqueables; lo último sobrescribe en localStorage gamasur_vehiculos y persiste al recargar. Despiece vacío sobrescribe medidas (sin paneles ocultos).","historial":["2026-12-18 vehículos editables con candado, despiece sobrescribe"],"ordenes":"Sobrescribir, no clonar. No cambiar diseño aprobado.","arquitectura":"HTML único; despiece gamasur_despiece + Firebase gamasur/despiece; vehículos gamasur_vehiculos","pendientes":["Login antes de uso público real"],"riesgos":["Firebase sin login"]}
 </script>
 </body>
 </html>
