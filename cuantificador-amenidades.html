@@ -775,7 +775,7 @@
   .zw-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; align-items:center; }
   .zw-apply { background:#EA580C; color:#fff; border:1px solid #EA580C; padding:10px 18px; font-size:13px; font-weight:700; border-radius:8px; cursor:pointer; }
   .zw-apply:disabled { opacity:.45; cursor:not-allowed; }
-  @media print { #zwSection { display:none !important; } }
+  @media print { #zwSection, .no-print, #utilidadInterna { display:none !important; } }
 
   /* PRINT — corregido: cada pestaña activa imprime sus secciones */
   @media print {
@@ -1102,8 +1102,7 @@
             </label>
             <label>Destino
               <select id="zwDest">
-                <option value="add" selected>Agregar a lo que ya hay</option>
-                <option value="replace">Reemplazar áreas y paneles actuales</option>
+                <option value="replace" selected>Sobrescribir TODO lo anterior (reset de paneles)</option>
               </select>
             </label>
             <label>Medidas sin unidad vienen en
@@ -1123,7 +1122,7 @@
               </select>
             </label>
             <label class="zw-check"><input type="checkbox" id="zwHeader" checked> Primera fila = encabezados</label>
-            <label class="zw-check"><input type="checkbox" id="zwPricePanel"> Precio de la tabla = precio $/ml del panel</label>
+            <label class="zw-check" title="Los precios vienen del Gestor de Precios"><input type="checkbox" id="zwPricePanel" disabled> Precio de la tabla (no aplica: manda el Gestor de Precios)</label>
           </div>
           <div class="hint" style="margin-bottom:8px;">
             Automático: renglón con <strong>largo + ancho</strong> → área A×B (si trae cantidad, se repite esa área) ·
@@ -1136,7 +1135,7 @@
           <div class="zw-actions">
             <button type="button" class="zw-apply" id="zwApply">✅ Aplicar al proyecto</button>
             <button type="button" class="ghost" id="zwCancel">Cancelar / limpiar</button>
-            <span class="hint">Al aplicar se recalculan despiece, pedido, cotización, prefactura y Logística 3D. Tu cliente, precios y demás datos no se borran.</span>
+            <span class="hint">Al aplicar se sobrescriben TODOS los paneles anteriores (áreas y tabla manual) y se recalculan despiece, pedido, cotización, prefactura y Cubicaje 3D. Tu cliente y los precios del Gestor no se borran.</span>
           </div>
         </div>
       </div>
@@ -1194,7 +1193,7 @@
     </section>
 
     <section>
-      <h2>Precios de paneles MAKROS <span class="hint">$ MXN/ml · costo de compra</span></h2>
+      <h2>Precios de paneles MAKROS <span class="hint">$ MXN/ml · precio venta sin IVA · enlazado al Gestor de Precios, solo visible</span></h2>
       <div class="body">
         <div class="price-grid" id="priceGrid"></div>
         <div style="margin-top:9px;font-size:10px;color:var(--ink-soft);border-left:3px solid var(--blue-brand);padding-left:10px;">
@@ -1295,6 +1294,7 @@
         <button class="print" id="printCot">🖨 Imprimir / PDF</button>
       </div>
     </div>
+    <div id="utilidadInterna" class="no-print" style="margin:0 0 12px;padding:12px 14px;border:2px dashed #b45309;border-radius:10px;background:#fffbeb;color:#78350f;font-size:13px;"></div>
     <div class="document" id="cotizacionDoc"></div>
   </div>
 
@@ -1324,12 +1324,14 @@ const TOLERANCE   = 0.12;
 const PANEL_DENSITY = 20; // default; M16 usa 16 kg/m3
 
 const PANEL_TYPES = [
-  { code: 'M16', espesor: 15, maxClaro: 4.00, color: 'var(--c-m16)', hex: '#cfe8f3', defaultPrice: 214.94, estimated: false, densidad: 16 },
-  { code: 'M18', espesor: 18, maxClaro: 4.50, color: 'var(--c-m18)', hex: '#d4e7c5', defaultPrice: 375.00, estimated: true  },
-  { code: 'M20', espesor: 20, maxClaro: 5.40, color: 'var(--c-m20)', hex: '#fff0b3', defaultPrice: 395.09, estimated: false },
-  { code: 'M25', espesor: 25, maxClaro: 6.00, color: 'var(--c-m25)', hex: '#f8c8c8', defaultPrice: 440.00, estimated: true  },
-  { code: 'M29', espesor: 29, maxClaro: 7.40, color: 'var(--c-m29)', hex: '#c5d8f0', defaultPrice: 475.00, estimated: true  },
-  { code: 'M32', espesor: 32, maxClaro: 9.00, color: 'var(--c-m32)', hex: '#ddc5e8', defaultPrice: 509.97, estimated: false },
+  // defaultPrice = precio VENTA sin IVA del Gestor de Precios (respaldo);
+  // al abrir, syncPreciosGestor() sobrescribe con el valor vivo del Gestor.
+  { code: 'M16', espesor: 15, maxClaro: 4.00, color: 'var(--c-m16)', hex: '#cfe8f3', defaultPrice: 307.05, estimated: false, densidad: 16 },
+  { code: 'M18', espesor: 18, maxClaro: 4.50, color: 'var(--c-m18)', hex: '#d4e7c5', defaultPrice: 388.48, estimated: false },
+  { code: 'M20', espesor: 20, maxClaro: 5.40, color: 'var(--c-m20)', hex: '#fff0b3', defaultPrice: 410.54, estimated: false },
+  { code: 'M25', espesor: 25, maxClaro: 6.00, color: 'var(--c-m25)', hex: '#f8c8c8', defaultPrice: 466.88, estimated: false },
+  { code: 'M29', espesor: 29, maxClaro: 7.40, color: 'var(--c-m29)', hex: '#c5d8f0', defaultPrice: 521.43, estimated: false },
+  { code: 'M32', espesor: 32, maxClaro: 9.00, color: 'var(--c-m32)', hex: '#ddc5e8', defaultPrice: 529.84, estimated: false },
 ];
 
 const REGIMENES = {
@@ -1398,6 +1400,7 @@ let isDirty = false;
    PERSISTENCIA
    ============================================================ */
 function persistLocal() {
+  STATE._ts = Date.now();
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(STATE)); } catch(e){}
   pushCloud();
 }
@@ -1406,7 +1409,18 @@ function loadLocal() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return;
     const parsed = JSON.parse(raw);
+    const defaults = JSON.parse(JSON.stringify(STATE));
     Object.assign(STATE, parsed);
+    ['config','emisor','cliente','docNumbers','counters'].forEach(k => {
+      STATE[k] = Object.assign({}, defaults[k], parsed[k] || {});
+    });
+    if (!Array.isArray(STATE.areas)) STATE.areas = [];
+    if (!Array.isArray(STATE.extras)) STATE.extras = [];
+    if (!Array.isArray(STATE.presets)) STATE.presets = defaults.presets;
+    if (!Array.isArray(STATE.customers)) STATE.customers = [];
+    if (!Array.isArray(STATE.history)) STATE.history = [];
+    if (!STATE.manualPaneles || typeof STATE.manualPaneles !== 'object') STATE.manualPaneles = defaults.manualPaneles;
+    if (!STATE.prices || typeof STATE.prices !== 'object') STATE.prices = defaults.prices;
     // Normalizar booleanos que pudieron guardarse como strings en versiones viejas
     if (typeof STATE.config.iva === 'string') STATE.config.iva = STATE.config.iva !== 'false';
     if (typeof STATE.config.compactView === 'string') STATE.config.compactView = STATE.config.compactView === 'true';
@@ -1660,9 +1674,9 @@ function computeFinancials() {
 /* ============================================================
    FORMATO
    ============================================================ */
-const fmtMoney = n => '$ ' + Number(n).toLocaleString('es-MX',
+const fmtMoney = n => '$ ' + (Number(n) || 0).toLocaleString('es-MX',
   { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const fmtNum = (n, d=2) => Number(n).toLocaleString('es-MX',
+const fmtNum = (n, d=2) => (Number(n) || 0).toLocaleString('es-MX',
   { minimumFractionDigits: d, maximumFractionDigits: d });
 function fmtDate(d) {
   if (!d) return '—';
@@ -1685,6 +1699,12 @@ function getDefaultVigencia() {
   let diff = (dow >= 2) ? dow - 2 : dow + 5;
   const lastTuesday = new Date(lastDay);
   lastTuesday.setDate(lastDay.getDate() - diff);
+  if (lastTuesday <= now) { // nunca vigencia vencida: pasa al mes siguiente
+    const nm = new Date(now.getFullYear(), now.getMonth() + 2, 0);
+    const d2 = nm.getDay();
+    nm.setDate(nm.getDate() - ((d2 >= 2) ? d2 - 2 : d2 + 5));
+    return nm.toISOString().slice(0,10);
+  }
   return lastTuesday.toISOString().slice(0,10);
 }
 
@@ -1716,18 +1736,43 @@ function renderPrices() {
         ${p.code} · ${p.espesor} cm
         ${p.estimated ? '<span class="est">ajustar</span>' : ''}
       </div>
-      <input type="number" step="0.01" min="0" value="${STATE.prices[p.code]}" data-code="${p.code}">
-      <div class="unit">$/ml · claro hasta ${fmtNum(p.maxClaro,2)} m</div>
+      <input type="number" step="0.01" min="0" value="${STATE.prices[p.code]}" data-code="${p.code}" readonly disabled title="Precio venta sin IVA del Gestor de Precios — se edita allá">
+      <div class="unit">$/ml venta sin IVA · Gestor de Precios · claro hasta ${fmtNum(p.maxClaro,2)} m</div>
     `;
     grid.appendChild(cell);
   });
-  grid.querySelectorAll('input').forEach(inp => {
-    inp.addEventListener('input', e => {
-      STATE.prices[e.target.dataset.code] = Number(e.target.value) || 0;
-      persistLocal(); markDirty(); renderAll();
-    });
-  });
+  // Solo visibles: el precio se edita en el Gestor de Precios y aquí se sobrescribe.
 }
+/* Sobrescribe STATE.prices con el precio VENTA sin IVA del Gestor de Precios.
+   Fuente viva: localStorage 'gamasur_data' y nodo Firebase gamasur/db.
+   Panel MAKROS II Entrepiso por espesor; se excluye la variante "Sin Postes". */
+function preciosDesdeGestor(db) {
+  if (!Array.isArray(db)) return false;
+  let cambio = false;
+  PANEL_TYPES.forEach(p => {
+    const fila = db.find(x => x && /MAKROS/i.test(x.descripcion || '')
+      && new RegExp('\\b' + p.espesor + '\\s*cm\\b', 'i').test(x.descripcion || '')
+      && !/sin\\s*postes/i.test(x.descripcion || '')
+      && Number(x.precioVenta) > 0);
+    if (fila && STATE.prices[p.code] !== Number(fila.precioVenta)) {
+      STATE.prices[p.code] = Number(fila.precioVenta);
+      cambio = true;
+    }
+  });
+  return cambio;
+}
+function syncPreciosGestorLocal() {
+  try {
+    const raw = localStorage.getItem('gamasur_data');
+    if (raw && preciosDesdeGestor(JSON.parse(raw))) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(STATE)); } catch(e){}
+      renderPrices(); renderAll();
+    }
+  } catch(e) {}
+}
+window.addEventListener('storage', e => {
+  if (e.key === 'gamasur_data') syncPreciosGestorLocal();
+});
 
 /* ============================================================
    MODO TABLA — captura directa de largo+cantidad por tipo de panel
@@ -3120,6 +3165,21 @@ document.getElementById('btnExportNovidesaXls').addEventListener('click', async 
    ============================================================ */
 function renderCotizacion() {
   const f = computeFinancials();
+  // Resumen INTERNO de utilidad: solo pantalla, jamás en PDF ni para el cliente.
+  const ui = document.getElementById('utilidadInterna');
+  if (ui) {
+    const preset = (STATE.presets || []).find(p => p.id === STATE.activePresetId);
+    const neta = f.utilidadMonto - f.descuentoMonto;
+    ui.innerHTML = '<strong>🔒 Interno — no se imprime ni lo ve el cliente</strong><br>'
+      + 'Preset: <strong>' + zwEsc(preset ? preset.nombre : 'manual / sin preset') + '</strong>'
+      + ' · Utilidad aplicada: <strong>' + fmtNum(f.utilidadPct, 2) + ' %</strong>'
+      + ' sobre materiales ' + fmtMoney(f.subtotalMateriales)
+      + ' (paneles ' + fmtMoney(f.subtotalPaneles) + ' + extras ' + fmtMoney(f.subtotalExtras) + ')'
+      + '<br>Utilidad en dinero: <strong>' + fmtMoney(f.utilidadMonto) + '</strong>'
+      + (f.descuentoMonto > 0 ? ' · Descuento: -' + fmtMoney(f.descuentoMonto) + ' (' + fmtNum(f.descuentoPct, 2) + '%) · Utilidad neta: <strong>' + fmtMoney(neta) + '</strong>' : '')
+      + ' · Subtotal con utilidad: ' + fmtMoney(f.subtotalConUtilidad)
+      + ' · Maniobra: ' + fmtMoney(f.labor) + ' · Total cliente: <strong>' + fmtMoney(f.total) + '</strong>';
+  }
   const docNum = STATE.docNumbers.cot || 'COT-0000';
   const fechaHoy = new Date().toLocaleDateString('es-MX', { day:'2-digit', month:'long', year:'numeric' });
   const cotDisp = document.getElementById('cotNumDisplay');
@@ -3151,8 +3211,8 @@ function renderCotizacion() {
     const puCliente = Number(ex.pu) * factorUtil;
     lineas += `<tr>
       <td class="text">
-        <strong>${ex.concepto || '(sin concepto)'}</strong>
-        ${ex.notas ? `<span class="desc">${ex.notas}</span>` : ''}
+        <strong>${zwEsc(ex.concepto || '(sin concepto)')}</strong>
+        ${ex.notas ? `<span class="desc">${zwEsc(ex.notas)}</span>` : ''}
       </td>
       <td class="right">${fmtNum(ex.cantidad,2)}</td>
       <td>${ex.unidad || ''}</td>
@@ -3286,8 +3346,8 @@ function renderPrefactura() {
     const puCliente = Number(ex.pu) * factorUtilPre;
     lineas += `<tr>
       <td class="text">
-        <strong>${ex.concepto || '(sin concepto)'}</strong>
-        ${ex.notas ? `<span class="desc">${ex.notas}</span>` : ''}
+        <strong>${zwEsc(ex.concepto || '(sin concepto)')}</strong>
+        ${ex.notas ? `<span class="desc">${zwEsc(ex.notas)}</span>` : ''}
       </td>
       <td class="right">${fmtNum(ex.cantidad,2)}</td>
       <td>${ex.unidad || ''}</td>
@@ -3952,12 +4012,11 @@ function zwApply() {
   if (!res.areas.length && !res.paneles.length && !res.extras.length) {
     showToast('Nada que aplicar: revisa el mapeo', 'error'); return;
   }
-  const replace = document.getElementById('zwDest').value === 'replace';
-  if (replace && !confirm('Se reemplazarán las áreas y paneles actuales del proyecto por los de esta tabla.\nTu cliente, precios, extras y demás datos se conservan.\n\n¿Continuar?')) return;
-  if (replace) {
-    STATE.areas = [];
-    PANEL_TYPES.forEach(p => STATE.manualPaneles[p.code] = [{ largo: MANUAL_DEFL[p.code] || 3.00, qty: 0 }]);
-  }
+  // Sobrescribir, no clonar: reset total de paneles antes de aplicar la tabla.
+  if (!confirm('Se sobrescribirán TODOS los paneles actuales (áreas y tabla manual) por los de esta tabla.\nNo quedará ningún panel anterior oculto. Tu cliente y los precios del Gestor se conservan.\n\n¿Continuar?')) return;
+  STATE.areas = [];
+  STATE.manualPaneles = {};
+  PANEL_TYPES.forEach(p => STATE.manualPaneles[p.code] = [{ largo: MANUAL_DEFL[p.code] || 3.00, qty: 0 }]);
   nextId = STATE.areas.length ? Math.max.apply(null, STATE.areas.map(a => a.id || 0)) + 1 : 1;
   res.areas.forEach(a => STATE.areas.push(Object.assign({ id: nextId++ }, a)));
   res.paneles.forEach(p => {
@@ -3971,9 +4030,11 @@ function zwApply() {
       else rows.push({ largo: p.largo, qty: p.qty });
     }
   });
-  extraNextId = STATE.extras.length ? Math.max.apply(null, STATE.extras.map(e => e.id || 0)) + 1 : 1;
-  res.extras.forEach(e => STATE.extras.push(Object.assign({ id: extraNextId++ }, e)));
-  Object.keys(res.preciosPanel).forEach(code => { STATE.prices[code] = res.preciosPanel[code]; });
+  // Extras también se sobrescriben con los de la tabla (sin duplicados viejos).
+  extraNextId = 1;
+  STATE.extras = res.extras.map(e => Object.assign({ id: extraNextId++ }, e));
+  // Los precios NO se toman de la tabla: manda el Gestor de Precios.
+  _despPrev = ''; // fuerza re-exportar el despiece al Cubicaje aunque coincida
   if (res.paneles.length && !res.areas.length) STATE.config.areaModo = 'tabla';
   if (res.areas.length) STATE.config.areaModo = 'area';
   persistLocal(); markDirty();
@@ -4107,8 +4168,11 @@ if (candPreset && (candPreset.utilidad === 30 || candPreset.utilidad === 25)) ca
 const hadasPreset = STATE.presets.find(p => p.nombre === 'Residencial Las Hadas');
 if (hadasPreset && (hadasPreset.utilidad === 25 || hadasPreset.utilidad === 30)) hadasPreset.utilidad = 38;
 
-// Migración: ajustar M16 al precio real
-if (STATE.prices.M16 === 350.00 || STATE.prices.M16 === 220.00) STATE.prices.M16 = 214.94;
+// Precios: manda el Gestor de Precios (venta sin IVA); sobrescribe lo guardado.
+try {
+  const _gd = localStorage.getItem('gamasur_data');
+  if (_gd) preciosDesdeGestor(JSON.parse(_gd));
+} catch(e) {}
 
 nextId = STATE.areas.length ? Math.max(...STATE.areas.map(a => a.id)) + 1 : 1;
 extraNextId = STATE.extras.length ? Math.max(...STATE.extras.map(e => e.id)) + 1 : 1;
@@ -4172,9 +4236,17 @@ function initFirebase(){
     if(!firebase.apps.length) firebase.initializeApp(FB);
     fireDb=firebase.database();
     fireDb.ref('.info/connected').on('value', s=> setSync(s.val()?'on':'off'));
+    fireDb.ref('gamasur/db').on('value', snap=>{
+      const v=snap.val();
+      if(v && preciosDesdeGestor(v)){
+        try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(STATE)); }catch(e){}
+        renderPrices(); renderAll();
+      }
+    });
     fireDb.ref('gamasur/cuantificador').on('value', snap=>{
       const v=snap.val();
       if(!v || typeof v!=='object') return;
+      if((v._ts||0) && (STATE._ts||0) && v._ts <= STATE._ts) return; // ya tenemos la última
       applyingRemote=true;
       Object.assign(STATE, v);
       try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(STATE)); }catch(e){}
@@ -4198,6 +4270,9 @@ if (!('showSaveFilePicker' in window)) {
 
 
 
+</script>
+<script type="application/json" id="gs-notas">
+{"version":"v9","ultimoCambio":"2026-12-18 · Sobrescribir no clonar: importar tabla resetea todos los paneles y extras; precios solo visibles desde Gestor (venta sin IVA) con % de preset encima; utilidad interna en Cotización no imprimible; vigencia nunca vencida; merge de estado y sello _ts","historial":["v9 2026-12-18 sobrescribir/importar reset, precios Gestor, utilidad interna","v8 tabla ZWCAD/Excel, sync Firebase, despiece a Logística 3D"],"ordenes":"No cambiar diseño de formatos/PDF. Datos registrados sagrados. Importar sobrescribe paneles. Precios se editan solo en Gestor. Utilidad interna nunca en PDF.","arquitectura":"HTML único; STATE en localStorage cuantif_makros_v8 + Firebase gamasur/cuantificador; despiece gamasur_despiece + gamasur/despiece; precios gamasur_data + gamasur/db","pendientes":["Login antes de uso público real","Resumen Ejecutivo Modo Tabla ya incluido en aggregateAll"],"riesgos":["Firebase sin login: quien tenga el link ve/edita","Áreas y tabla manual se suman: importar resetea ambas"]}
 </script>
 </body>
 </html>
