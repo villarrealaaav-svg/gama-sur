@@ -3221,22 +3221,33 @@ function renderCotizacion() {
       + '<span style="width:11px;height:11px;border-radius:3px;background:'+x[2]+';flex:none;"></span>'
       + '<span style="flex:1;">'+zwEsc(x[0])+'</span><strong>'+fmtMoney(x[1])+'</strong>'
       + '<span style="color:#92400e;min-width:52px;text-align:right;">'+fmtNum(x[1]/segTot*100,1)+'%</span></div>').join('');
+    const cobrasMaterial = f.subtotalMateriales + f.utilidadMonto;
+    const pctDelTotal = f.total > 0 ? f.utilidadMonto / f.total * 100 : 0;
     ui.innerHTML = '<strong>🔒 Interno — no se imprime ni lo ve el cliente</strong>'
+      + '<div style="margin-top:10px;background:#fff;border:2px solid #16a34a;border-radius:10px;padding:12px 14px;line-height:1.7;font-size:15px;">'
+      + 'Te cuesta el material: <strong>' + fmtMoney(f.subtotalMateriales) + '</strong> <span style="font-size:12px;">(paneles ' + fmtMoney(f.subtotalPaneles) + ' + extras ' + fmtMoney(f.subtotalExtras) + ')</span><br>'
+      + 'Le subes el <strong>' + fmtNum(f.utilidadPct,2) + ' %</strong>' + (preset ? ' (preset ' + zwEsc(preset.nombre) + ')' : '') + '<br>'
+      + 'Cobras el material: <strong>' + fmtMoney(cobrasMaterial) + '</strong><br>'
+      + '<span style="font-size:17px;">Tu ganancia en material es <strong style="color:#15803d;">' + fmtMoney(f.utilidadMonto) + '</strong></span> ✅<br>'
+      + '<span style="font-size:13px;">Ese es tu ' + fmtNum(f.utilidadPct,2) + ' % completo. No pierdes nada.</span>'
+      + '</div>'
+      + '<div style="margin-top:12px;font-size:13px;line-height:1.55;"><strong>La dona de abajo solo reparte el total que paga el cliente: ' + fmtMoney(f.total) + '</strong>, ya con flete e IVA incluidos. '
+      + 'Por eso tu ganancia de ' + fmtMoney(f.utilidadMonto) + ' se ve como <strong>' + fmtNum(pctDelTotal,1) + ' % de ese total grande</strong>. '
+      + 'Es el mismo dinero; solo se compara contra un total más grande.</div>'
       + '<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-top:8px;">'
-      + '<svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label="Gráfica de composición">' + arcs
-      + '<text x="70" y="66" text-anchor="middle" font-size="10" fill="#92400e">TOTAL</text>'
+      + '<svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label="Gráfica de composición del total que paga el cliente">' + arcs
+      + '<text x="70" y="66" text-anchor="middle" font-size="10" fill="#92400e">TOTAL CLIENTE</text>'
       + '<text x="70" y="82" text-anchor="middle" font-size="12" font-weight="700" fill="#78350f">' + fmtMoney(f.total) + '</text></svg>'
-      + '<div style="flex:1;min-width:240px;">' + legend
-      + '<div style="font-size:11px;margin-top:5px;">La dona es la composición bruta; el descuento se resta del subtotal.</div></div></div>'
-      + '<div style="margin-top:9px;line-height:1.65;">'
-      + 'Material base: <strong>' + fmtMoney(f.subtotalMateriales) + '</strong> (paneles ' + fmtMoney(f.subtotalPaneles) + ' + extras ' + fmtMoney(f.subtotalExtras) + ')<br>'
-      + '+ Utilidad del preset <strong>' + zwEsc(preset ? preset.nombre : 'sin preset') + '</strong>: ' + fmtNum(f.utilidadPct,2) + ' % = <strong>' + fmtMoney(f.utilidadMonto) + '</strong> (embebida en el P.U.)<br>'
+      + '<div style="flex:1;min-width:240px;"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">% del total que paga el cliente, con flete e IVA</div>' + legend
+      + '<div style="font-size:11px;margin-top:5px;">El descuento, si hay, se resta aparte del subtotal.</div></div></div>'
+      + '<div style="margin-top:9px;line-height:1.65;font-size:13px;">'
       + (f.descuentoMonto > 0 ? '− Descuento ' + fmtNum(f.descuentoPct,2) + ' % = <strong>−' + fmtMoney(f.descuentoMonto) + '</strong><br>' : '')
       + '+ Flete ' + fuenteTxt + ': <strong>' + fmtMoney(f.laborBase) + '</strong><br>'
-      + (f.fleteUtilMonto > 0 ? '+ Utilidad de flete ' + fmtNum(f.fleteUtilPct,2) + ' % = <strong>' + fmtMoney(f.fleteUtilMonto) + '</strong> · flete en cotización: ' + fmtMoney(f.labor) + '<br>' : '')
-      + '= Base: ' + fmtMoney(f.baseFinal) + (f.iva > 0 ? ' + IVA 16 % ' + fmtMoney(f.iva) : ' sin IVA')
-      + ' = Total cliente: <strong>' + fmtMoney(f.total) + '</strong><br>'
-      + 'Utilidad total neta: <strong>' + fmtMoney(neta) + '</strong> (material − descuento + utilidad de flete)'
+      + (f.fleteUtilMonto > 0 ? '+ Ganancia de flete ' + fmtNum(f.fleteUtilPct,2) + ' % = <strong>' + fmtMoney(f.fleteUtilMonto) + '</strong> · flete en cotización: ' + fmtMoney(f.labor) + '<br>' : '')
+      + 'Total que paga el cliente: <strong>' + fmtMoney(f.total) + '</strong>'
+      + (f.iva > 0 ? ' (incluye IVA ' + fmtMoney(f.iva) + ')' : ' (sin IVA)') + '<br>'
+      + '<strong>Tu ganancia total: ' + fmtMoney(neta) + '</strong> (ganancia de material'
+      + (f.descuentoMonto > 0 ? ' − descuento' : '') + (f.fleteUtilMonto > 0 ? ' + ganancia de flete' : '') + ')'
       + '</div>';
   }
   const docNum = STATE.docNumbers.cot || 'COT-0000';
@@ -4787,7 +4798,7 @@ if (!('showSaveFilePicker' in window)) {
 
 </script>
 <script type="application/json" id="gs-notas">
-{"version":"v14","ultimoCambio":"2026-12-18 · CÁLCULO NUMÉRICO AGRUPADO: Cuantificador ya no expande piezas ni genera 3D; viajes/volumen/peso/flete por grupos y etapas, debounce al escribir, tope sano con aviso. Antes FLETE EN VIVO: motor de cubicaje embebido, modificar piezas recalcula viajes/volumen/peso/flete en la misma pantalla sin entrar al 3D; config vehiculos/pallets/orden compartida con Cubicaje; sin ventana al salir, autoguardado al momento. Antes: Presets aplican al tocar tarjeta/botón; flete real se lee solo al abrir y cada 5 s sin entrar al 3D; sin precios semilla/prueba, pendiente de cubicaje si no hay real. Antes ESPEJO antifallo cuantificador=despiece=cubicaje (M18 editable en cubicaje regresa como tabla manual, sobrescribe si trae menos); flete jamas en blanco/0, manual en 0 se re-enlaza; banner de validacion por tipo y bloqueo de impresion con diferencias. Antes: Flete enlazado del Cubicaje (gamasur_flete + Firebase gamasur/flete) o manual ignorando cubicaje; utilidad de flete % que suma, cliente solo ve resultado; dona interna material/utilidad/flete/IVA/descuento; numero de cotizacion editable; RFC/RESICO emisor fuera de documentos; sin ajuste manual en General. Sobrescribir no clonar: importar tabla resetea todos los paneles y extras; precios solo visibles desde Gestor (venta sin IVA) con % de preset encima; utilidad interna en Cotización no imprimible; vigencia nunca vencida; merge de estado y sello _ts","historial":["v9 2026-12-18 sobrescribir/importar reset, precios Gestor, utilidad interna","v8 tabla ZWCAD/Excel, sync Firebase, despiece a Logística 3D"],"ordenes":"No cambiar diseño de formatos/PDF. Datos registrados sagrados. Importar sobrescribe paneles. Precios se editan solo en Gestor. Utilidad interna nunca en PDF.","arquitectura":"HTML único; STATE en localStorage cuantif_makros_v8 + Firebase gamasur/cuantificador; despiece gamasur_despiece + gamasur/despiece; precios gamasur_data + gamasur/db","pendientes":["Login antes de uso público real","Resumen Ejecutivo Modo Tabla ya incluido en aggregateAll"],"riesgos":["Firebase sin login: quien tenga el link ve/edita","Áreas y tabla manual se suman: importar resetea ambas"]}
+{"version":"v15","ultimoCambio":"2026-12-18 · RESUMEN INTERNO CLARO: te cuesta / le subes % / cobras / tu ganancia; dona % del total cliente con flete e IVA. Antes CÁLCULO NUMÉRICO AGRUPADO: Cuantificador ya no expande piezas ni genera 3D; viajes/volumen/peso/flete por grupos y etapas, debounce al escribir, tope sano con aviso. Antes FLETE EN VIVO: motor de cubicaje embebido, modificar piezas recalcula viajes/volumen/peso/flete en la misma pantalla sin entrar al 3D; config vehiculos/pallets/orden compartida con Cubicaje; sin ventana al salir, autoguardado al momento. Antes: Presets aplican al tocar tarjeta/botón; flete real se lee solo al abrir y cada 5 s sin entrar al 3D; sin precios semilla/prueba, pendiente de cubicaje si no hay real. Antes ESPEJO antifallo cuantificador=despiece=cubicaje (M18 editable en cubicaje regresa como tabla manual, sobrescribe si trae menos); flete jamas en blanco/0, manual en 0 se re-enlaza; banner de validacion por tipo y bloqueo de impresion con diferencias. Antes: Flete enlazado del Cubicaje (gamasur_flete + Firebase gamasur/flete) o manual ignorando cubicaje; utilidad de flete % que suma, cliente solo ve resultado; dona interna material/utilidad/flete/IVA/descuento; numero de cotizacion editable; RFC/RESICO emisor fuera de documentos; sin ajuste manual en General. Sobrescribir no clonar: importar tabla resetea todos los paneles y extras; precios solo visibles desde Gestor (venta sin IVA) con % de preset encima; utilidad interna en Cotización no imprimible; vigencia nunca vencida; merge de estado y sello _ts","historial":["v9 2026-12-18 sobrescribir/importar reset, precios Gestor, utilidad interna","v8 tabla ZWCAD/Excel, sync Firebase, despiece a Logística 3D"],"ordenes":"No cambiar diseño de formatos/PDF. Datos registrados sagrados. Importar sobrescribe paneles. Precios se editan solo en Gestor. Utilidad interna nunca en PDF.","arquitectura":"HTML único; STATE en localStorage cuantif_makros_v8 + Firebase gamasur/cuantificador; despiece gamasur_despiece + gamasur/despiece; precios gamasur_data + gamasur/db","pendientes":["Login antes de uso público real","Resumen Ejecutivo Modo Tabla ya incluido en aggregateAll"],"riesgos":["Firebase sin login: quien tenga el link ve/edita","Áreas y tabla manual se suman: importar resetea ambas"]}
 </script>
 </body>
 </html>
