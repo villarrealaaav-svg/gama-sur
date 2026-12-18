@@ -949,6 +949,7 @@
     <button class="tab" data-tab="prefactura">Prefactura</button>
   </div>
 
+  <div id="espejoBanner" class="no-print" style="display:none;margin:0 0 12px;padding:10px 14px;border-radius:10px;font-size:13px;line-height:1.5;"></div>
   <div class="tab-panel active" id="panel-general">
     <div class="two-col">
       <section>
@@ -1235,7 +1236,7 @@
       <div style="display:flex;gap:6px;">
         <button class="ghost" id="btnToggleView">Vista compacta</button>
         <button class="print" onclick="exportDespiece();location.href='logistica-3d.html'">🚚 Logística 3D</button>
-        <button class="print" onclick="window.print()">🖨 Imprimir / PDF</button>
+        <button class="print" onclick="imprimirSeguro()">🖨 Imprimir / PDF</button>
       </div>
     </div>
     <section><h2>Resumen ejecutivo</h2>
@@ -1258,7 +1259,7 @@
       <div class="title">Pedido Novidesa <span style="font-weight:400;color:var(--ink-soft);">— sin precios · listo para planta</span></div>
       <div style="display:flex;gap:6px;">
         <button class="excel" id="btnExportNovidesaXls">⬇ Descargar Excel</button>
-        <button class="print" onclick="window.print()">🖨 Imprimir / PDF</button>
+        <button class="print" onclick="imprimirSeguro()">🖨 Imprimir / PDF</button>
       </div>
     </div>
     <div class="novidesa-doc" id="novidesaDoc"></div>
@@ -1361,7 +1362,7 @@ const STATE = {
   customers: [],
   config: {
     utilidadPct: 0, descuentoPct: 0, descuentoOn: false, laborCost: 36500,
-    fleteModo: 'cubicaje', fleteCubicaje: null,
+    fleteModo: 'cubicaje', fleteCubicaje: null, fleteUltimoValido: 0, espejoTs: 0,
     fleteUtilOn: false, fleteUtilPct: 0,
     anticipoPct: 100, iva: true, vigencia: null,
     compactView: false, areaModo: 'area',
@@ -1659,8 +1660,12 @@ function computeFinancials() {
   const subtotalCliente = subtotalConUtilidad - descuentoMonto;
   // Flete/maniobra: enlazado al Cubicaje o manual ignorando cubicaje.
   const fc = STATE.config.fleteCubicaje;
-  const fleteEnlazado = STATE.config.fleteModo !== 'manual' && fc && isFinite(Number(fc.total));
-  const laborBase = fleteEnlazado ? Number(fc.total) : (Number(STATE.config.laborCost) || 0);
+  const fleteEnlazado = STATE.config.fleteModo !== 'manual' && fc && Number(fc.total) > 0;
+  // ANTIFALLO: el flete jamas queda en blanco ni en 0 si existe un precio valido.
+  const laborBase = fleteEnlazado ? Number(fc.total)
+    : (Number(STATE.config.laborCost) > 0 ? Number(STATE.config.laborCost)
+    : (fc && Number(fc.total) > 0 ? Number(fc.total)
+    : (Number(STATE.config.fleteUltimoValido) || 0)));
   const fleteFuente = fleteEnlazado ? 'cubicaje' : 'manual';
   // Utilidad de flete: % que SUMA sobre el flete; cliente solo ve el resultado.
   const fleteUtilPct = STATE.config.fleteUtilOn ? (Number(STATE.config.fleteUtilPct) || 0) : 0;
@@ -3546,10 +3551,12 @@ document.getElementById('btnClearHistory').addEventListener('click', () => {
 });
 
 document.getElementById('printCot').addEventListener('click', () => {
+  if (!validarAntesDeImprimir()) return;
   logEmission('cot');
   setTimeout(() => window.print(), 200);
 });
 document.getElementById('printPre').addEventListener('click', () => {
+  if (!validarAntesDeImprimir()) return;
   logEmission('pre');
   setTimeout(() => window.print(), 200);
 });
@@ -3571,6 +3578,7 @@ function renderDocsOnly() {
   renderCotizacion(); renderPrefactura(); renderNovidesa(); renderExecSummary();
 }
 function renderAll() {
+  revisarEspejoEntrante();
   renderPresets(); renderAreas(); renderCustomers();
   renderQuant(); renderDiagrams(); renderMinimap(); renderExecSummary();
   renderCotizacion(); renderPrefactura(); renderNovidesa();
@@ -3623,7 +3631,18 @@ bindInput('entregaDireccion', v => STATE.cliente.entregaDireccion = v);
 bindInput('entregaMunicipio', v => STATE.cliente.entregaMunicipio = v);
 bindInput('entregaEstado',    v => STATE.cliente.entregaEstado = v);
 bindInput('entregaCP',        v => STATE.cliente.entregaCP = v);
-bindInput('laborCost',    v => { STATE.config.laborCost = v; if (STATE.config.fleteModo !== 'manual') STATE.config.fleteModo = 'manual'; syncFleteUI(); });
+bindInput('laborCost',    v => {
+  if (!(Number(v) > 0)) { // borrar no deja el flete en blanco: vuelve el ultimo valido
+    const fc0 = STATE.config.fleteCubicaje;
+    STATE.config.laborCost = (fc0 && Number(fc0.total) > 0) ? Number(fc0.total)
+      : (Number(STATE.config.fleteUltimoValido) || Number(STATE.config.laborCost) || 0);
+    if (fc0 && Number(fc0.total) > 0) STATE.config.fleteModo = 'cubicaje';
+    syncFleteUI(); return;
+  }
+  STATE.config.laborCost = v; STATE.config.fleteUltimoValido = v;
+  if (STATE.config.fleteModo !== 'manual') STATE.config.fleteModo = 'manual';
+  syncFleteUI();
+});
 bindInput('anticipoPct',  v => STATE.config.anticipoPct = v);
 bindInput('vigenciaFecha',v => STATE.config.vigencia = v);
 
@@ -3668,9 +3687,14 @@ function syncFleteUI() {
   const bMan = document.getElementById('btnFleteManual');
   const bCub = document.getElementById('btnFleteCubicaje');
   const fc = STATE.config.fleteCubicaje;
-  const enlazado = STATE.config.fleteModo !== 'manual' && fc && isFinite(Number(fc.total));
+  // Manual en 0/blanco con registro de cubicaje: se re-enlaza solo, nunca queda en 0.
+  if (STATE.config.fleteModo === 'manual' && !(Number(STATE.config.laborCost) > 0)
+      && fc && Number(fc.total) > 0) STATE.config.fleteModo = 'cubicaje';
+  const enlazado = STATE.config.fleteModo !== 'manual' && fc && Number(fc.total) > 0;
   if (inp) {
-    inp.value = enlazado ? Number(fc.total) : (Number(STATE.config.laborCost) || 0);
+    inp.value = enlazado ? Number(fc.total)
+      : (Number(STATE.config.laborCost) > 0 ? Number(STATE.config.laborCost)
+      : (Number(STATE.config.fleteUltimoValido) || 0));
     inp.readOnly = !!enlazado;
     inp.style.background = enlazado ? '#eff6ff' : '';
     inp.title = enlazado ? 'Precio enlazado del Cubicaje' : 'Precio manual';
@@ -3697,7 +3721,8 @@ function setFleteModo(modo) {
   if (modo === 'manual' && inp) { inp.focus(); inp.select(); }
 }
 function aplicarFleteCubicaje(payload) {
-  if (!payload || !isFinite(Number(payload.total))) return;
+  if (!payload || !(Number(payload.total) > 0)) return; // un 0 nunca sobrescribe un precio valido
+  STATE.config.fleteUltimoValido = Number(payload.total);
   const prev = STATE.config.fleteCubicaje;
   if (prev && (payload.ts||0) && (prev.ts||0) && payload.ts <= prev.ts
       && Number(prev.total) === Number(payload.total)) return;
@@ -4308,31 +4333,134 @@ function pushCloud(){
 }
 /* Exporta el despiece (solo paneles M16–M32) para Logística 3D.
    Clave compartida 'gamasur_despiece' (mismo origen) + nodo Firebase gamasur/despiece. */
-var _despT=null, _despPrev='';
+var _despT=null, _despPrev='', _aplicandoEspejo=false;
+function panelesDesdeGroups(groups){
+  const paneles=[];
+  PANEL_TYPES.forEach(p=>{
+    const g=groups[p.code]; if(!g||!g.lengths) return;
+    Array.from(g.lengths.values()).forEach(l=>{
+      const qty=Math.round(l.pzas)||0;
+      if(qty>0) paneles.push({code:p.code, largo:+(+l.longitud).toFixed(2), qty});
+    });
+  });
+  return paneles;
+}
+function totalesPaneles(paneles){
+  const t={}; let pzas=0, ml=0;
+  PANEL_TYPES.forEach(p=>t[p.code]={pzas:0,ml:0,m2:0});
+  (paneles||[]).forEach(it=>{
+    if(!t[it.code]) t[it.code]={pzas:0,ml:0,m2:0};
+    const q=Math.max(0,Math.floor(+it.qty||0)), l=Math.max(0,+it.largo||0);
+    t[it.code].pzas+=q; t[it.code].ml+=l*q; t[it.code].m2+=l*PANEL_WIDTH*q;
+    pzas+=q; ml+=l*q;
+  });
+  Object.values(t).forEach(x=>{x.ml=+x.ml.toFixed(2);x.m2=+x.m2.toFixed(2);});
+  return {porTipo:t, totalPzas:pzas, totalMl:+ml.toFixed(2), totalM2:+(ml*PANEL_WIDTH).toFixed(2)};
+}
+function sigPaneles(paneles){
+  return JSON.stringify((paneles||[]).map(x=>[x.code,(+x.largo).toFixed(2),Math.floor(+x.qty||0)]).sort());
+}
 function exportDespiece(){
   try{
-    const groups = aggregateAll();
-    const paneles = [];
-    PANEL_TYPES.forEach(p=>{
-      const g = groups[p.code]; if(!g || !g.lengths) return;
-      Array.from(g.lengths.values()).forEach(l=>{
-        const qty = Math.round(l.pzas)||0;
-        if(qty>0) paneles.push({ code:p.code, largo:+(+l.longitud).toFixed(2), qty });
-      });
-    });
-    const payload = { ts: Date.now(), source:'cuantificador', paneles };
-    const json = JSON.stringify(payload);
-    // Evita escrituras redundantes (mismo contenido) — ignora el ts al comparar
-    const sig = JSON.stringify(paneles);
-    if(sig === _despPrev) return;
-    _despPrev = sig;
-    try{ localStorage.setItem('gamasur_despiece', json); }catch(e){}
+    if(_aplicandoEspejo) return;
+    const paneles=panelesDesdeGroups(aggregateAll());
+    const sig=sigPaneles(paneles);
+    if(sig===_despPrev) { validarEspejo(); return; }
+    _despPrev=sig;
+    const payload={ts:Date.now(), source:'cuantificador', paneles, totales:totalesPaneles(paneles)};
+    STATE.config.espejoTs=payload.ts;
+    try{ localStorage.setItem('gamasur_despiece', JSON.stringify(payload)); }catch(e){}
     if(fireDb && !applyingRemote){
       clearTimeout(_despT);
-      _despT=setTimeout(()=>{ fireDb.ref('gamasur/despiece').set(payload).catch(()=>{}); }, 700);
+      _despT=setTimeout(()=>{ fireDb.ref('gamasur/despiece').set(payload).catch(()=>{}); },700);
     }
-  }catch(e){ console.warn('exportDespiece:', e); }
+    validarEspejo();
+  }catch(e){ console.warn('exportDespiece:',e); }
 }
+/* ESPEJO: lo que se edite en Cubicaje aparece aqui. Si el cubicaje trae mas
+   que las areas (ej. M18 nuevo), entra como tabla manual sin tocar areas.
+   Si trae menos que las areas, sobrescribe todo: ningun panel oculto. */
+function aplicarEspejoCubicaje(payload){
+  if(!payload || payload.source!=='cubicaje' || !Array.isArray(payload.paneles)) return false;
+  if((payload.ts||0) <= (STATE.config.espejoTs||0)) return false;
+  const entrante=payload.paneles.filter(x=>x&&PANEL_TYPES.some(p=>p.code===x.code)&&Math.floor(+x.qty)>0);
+  if(sigPaneles(entrante)===sigPaneles(panelesDesdeGroups(aggregateAll()))){
+    STATE.config.espejoTs=payload.ts; _despPrev=sigPaneles(entrante); validarEspejo(); return false;
+  }
+  const areasAgg={};
+  STATE.areas.forEach(a=>{ const r=computeArea(a); if(r&&r.panelType){
+    const k=r.panelType.code+'|'+r.longitudPanel.toFixed(2);
+    areasAgg[k]=(areasAgg[k]||0)+r.paneles; }});
+  let sobrescribe=false;
+  const manual={}; PANEL_TYPES.forEach(p=>manual[p.code]=[]);
+  entrante.forEach(it=>{
+    const k=it.code+'|'+(+it.largo).toFixed(2);
+    const resto=Math.floor(+it.qty)-(areasAgg[k]||0);
+    if(resto<0) sobrescribe=true;
+    else if(resto>0) manual[it.code].push({largo:+it.largo, qty:resto});
+  });
+  Object.keys(areasAgg).forEach(k=>{
+    if(!entrante.some(it=>(it.code+'|'+(+it.largo).toFixed(2))===k)) sobrescribe=true;
+  });
+  _aplicandoEspejo=true;
+  if(sobrescribe){
+    STATE.areas=[];
+    PANEL_TYPES.forEach(p=>manual[p.code]=[]);
+    entrante.forEach(it=>manual[it.code].push({largo:+it.largo, qty:Math.floor(+it.qty)}));
+  }
+  PANEL_TYPES.forEach(p=>{ if(!manual[p.code].length) manual[p.code]=[{largo:MANUAL_DEFL[p.code]||3,qty:0}]; });
+  STATE.manualPaneles=manual;
+  STATE.config.espejoTs=payload.ts;
+  _despPrev=sigPaneles(entrante);
+  persistLocal(); markDirty();
+  renderManualPaneles(); renderAreas();
+  _aplicandoEspejo=false;
+  renderAll();
+  showToast('Espejo aplicado desde Cubicaje: '+totalesPaneles(entrante).totalPzas+' piezas en todo','success');
+  return true;
+}
+function revisarEspejoEntrante(){
+  if(_aplicandoEspejo) return;
+  try{ const raw=localStorage.getItem('gamasur_despiece');
+    if(raw) aplicarEspejoCubicaje(JSON.parse(raw)); }catch(e){}
+}
+function validarEspejo(){
+  const b=document.getElementById('espejoBanner'); if(!b) return true;
+  const paneles=panelesDesdeGroups(aggregateAll());
+  const t=totalesPaneles(paneles);
+  let payload=null;
+  try{ payload=JSON.parse(localStorage.getItem('gamasur_despiece')||'null'); }catch(e){}
+  const f=computeFinancials();
+  const dif=[];
+  if(payload && Array.isArray(payload.paneles) && sigPaneles(payload.paneles)!==sigPaneles(paneles))
+    dif.push('despiece guardado difiere del cuantificador');
+  if(t.totalPzas>0 && !(f.laborBase>0)) dif.push('flete en $0 con paneles cargados');
+  const porTipo=PANEL_TYPES.filter(p=>t.porTipo[p.code].pzas>0)
+    .map(p=>p.code+' '+t.porTipo[p.code].pzas+'pz/'+t.porTipo[p.code].ml.toFixed(2)+'ml').join(' · ')||'sin paneles';
+  const hora=STATE.config.espejoTs?new Date(STATE.config.espejoTs).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
+  b.style.display='block';
+  if(dif.length){
+    b.style.background='#fef2f2'; b.style.border='2px solid #dc2626'; b.style.color='#7f1d1d';
+    b.innerHTML='⛔ <strong>ANTIFALLO:</strong> '+dif.join(' · ')+'. No cotices hasta sincronizar. Espejo: '+porTipo;
+    return false;
+  }
+  b.style.background='#f0fdf4'; b.style.border='1px solid #16a34a'; b.style.color='#14532d';
+  b.innerHTML='✅ <strong>Espejo sincronizado</strong> Cuantificador = Despiece = Cubicaje · '+t.totalPzas+' piezas · '
+    +t.totalMl.toFixed(2)+' ml · '+t.totalM2.toFixed(2)+' m² · '+porTipo+' · flete '+fmtMoney(f.laborBase)
+    +' ('+f.fleteFuente+') · última sincronización '+hora;
+  return true;
+}
+function validarAntesDeImprimir(){
+  revisarEspejoEntrante();
+  if(validarEspejo()) return true;
+  return confirm('⛔ ANTIFALLO: hay diferencias entre Cuantificador, Despiece y Cubicaje, o el flete está en $0.\n\n¿Imprimir de todos modos bajo tu responsabilidad?');
+}
+function imprimirSeguro(){ if(validarAntesDeImprimir()) window.print(); }
+window.addEventListener('storage', e=>{
+  if(e.key==='gamasur_despiece' && e.newValue){
+    try{ aplicarEspejoCubicaje(JSON.parse(e.newValue)); }catch(err){}
+  }
+});
 function applyGlobalLogo(v){ if(!v) return; const img=document.getElementById('brandLogo'); if(img) img.src=v; }
 function loadLogoLocal(){
   try{ var v=localStorage.getItem(LOGO_KEY); if(v){ var i=document.getElementById('globalLogoImg'); if(i){ i.src=v; i.style.display=''; } } }catch(e){}
@@ -4363,6 +4491,7 @@ function initFirebase(){
     });
     fireDb.ref('gamasur/logo').on('value', snap=>{ const v=snap.val(); if(!v) return; try{ localStorage.setItem(LOGO_KEY,v); }catch(e){} applyGlobalLogo(v); });
     fireDb.ref('gamasur/flete').on('value', snap=>{ const v=snap.val(); if(v) aplicarFleteCubicaje(v); });
+    fireDb.ref('gamasur/despiece').on('value', snap=>{ const v=snap.val(); if(v) aplicarEspejoCubicaje(v); });
     // Sube lo local si la nube está vacía
     fireDb.ref('gamasur/cuantificador').once('value').then(s=>{ if(!s.val()){ fireDb.ref('gamasur/cuantificador').set(STATE).catch(()=>{}); } });
   }catch(e){ console.warn('Firebase init:', e); }
@@ -4381,7 +4510,7 @@ if (!('showSaveFilePicker' in window)) {
 
 </script>
 <script type="application/json" id="gs-notas">
-{"version":"v10","ultimoCambio":"2026-12-18 · Flete enlazado del Cubicaje (gamasur_flete + Firebase gamasur/flete) o manual ignorando cubicaje; utilidad de flete % que suma, cliente solo ve resultado; dona interna material/utilidad/flete/IVA/descuento; numero de cotizacion editable; RFC/RESICO emisor fuera de documentos; sin ajuste manual en General. Sobrescribir no clonar: importar tabla resetea todos los paneles y extras; precios solo visibles desde Gestor (venta sin IVA) con % de preset encima; utilidad interna en Cotización no imprimible; vigencia nunca vencida; merge de estado y sello _ts","historial":["v9 2026-12-18 sobrescribir/importar reset, precios Gestor, utilidad interna","v8 tabla ZWCAD/Excel, sync Firebase, despiece a Logística 3D"],"ordenes":"No cambiar diseño de formatos/PDF. Datos registrados sagrados. Importar sobrescribe paneles. Precios se editan solo en Gestor. Utilidad interna nunca en PDF.","arquitectura":"HTML único; STATE en localStorage cuantif_makros_v8 + Firebase gamasur/cuantificador; despiece gamasur_despiece + gamasur/despiece; precios gamasur_data + gamasur/db","pendientes":["Login antes de uso público real","Resumen Ejecutivo Modo Tabla ya incluido en aggregateAll"],"riesgos":["Firebase sin login: quien tenga el link ve/edita","Áreas y tabla manual se suman: importar resetea ambas"]}
+{"version":"v11","ultimoCambio":"2026-12-18 · ESPEJO antifallo cuantificador=despiece=cubicaje (M18 editable en cubicaje regresa como tabla manual, sobrescribe si trae menos); flete jamas en blanco/0, manual en 0 se re-enlaza; banner de validacion por tipo y bloqueo de impresion con diferencias. Antes: Flete enlazado del Cubicaje (gamasur_flete + Firebase gamasur/flete) o manual ignorando cubicaje; utilidad de flete % que suma, cliente solo ve resultado; dona interna material/utilidad/flete/IVA/descuento; numero de cotizacion editable; RFC/RESICO emisor fuera de documentos; sin ajuste manual en General. Sobrescribir no clonar: importar tabla resetea todos los paneles y extras; precios solo visibles desde Gestor (venta sin IVA) con % de preset encima; utilidad interna en Cotización no imprimible; vigencia nunca vencida; merge de estado y sello _ts","historial":["v9 2026-12-18 sobrescribir/importar reset, precios Gestor, utilidad interna","v8 tabla ZWCAD/Excel, sync Firebase, despiece a Logística 3D"],"ordenes":"No cambiar diseño de formatos/PDF. Datos registrados sagrados. Importar sobrescribe paneles. Precios se editan solo en Gestor. Utilidad interna nunca en PDF.","arquitectura":"HTML único; STATE en localStorage cuantif_makros_v8 + Firebase gamasur/cuantificador; despiece gamasur_despiece + gamasur/despiece; precios gamasur_data + gamasur/db","pendientes":["Login antes de uso público real","Resumen Ejecutivo Modo Tabla ya incluido en aggregateAll"],"riesgos":["Firebase sin login: quien tenga el link ve/edita","Áreas y tabla manual se suman: importar resetea ambas"]}
 </script>
 </body>
 </html>

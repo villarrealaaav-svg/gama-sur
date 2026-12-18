@@ -553,17 +553,52 @@ function renderMedidas(code){
 function addMedida(code){
   const last=medidas[code][medidas[code].length-1];
   medidas[code].push({largo:last.largo, qty:0});
-  renderMedidas(code);
+  renderMedidas(code); _medidasDirty=true; publicarDespieceCubicaje();
 }
 function removeMedida(code,i){
   if(medidas[code].length<=1) return;
   medidas[code].splice(i,1);
-  renderMedidas(code);
+  renderMedidas(code); _medidasDirty=true; publicarDespieceCubicaje();
 }
+let _medidasDirty=false, _despSig='', _despTs=0, _pubDespT=null;
 function updateMedida(code,i,field,val){
   const v=parseFloat(val)||0;
   if(field==='largo') medidas[code][i].largo=Math.max(.1,v);
   else medidas[code][i].qty=Math.max(0,Math.floor(v));
+  _medidasDirty=true; publicarDespieceCubicaje();
+}
+/* ESPEJO: editar aqui escribe el despiece compartido; el Cuantificador lo
+   aplica al instante. Nada de paneles que solo existan en el cubicaje. */
+function panelesMedidas(){
+  const paneles=[];
+  CAT.forEach(p=>{ (medidas[p.code]||[]).forEach(m=>{
+    const qty=Math.max(0,Math.floor(m.qty)||0);
+    if(qty>0) paneles.push({code:p.code, largo:+(+m.largo).toFixed(2), qty});
+  });});
+  return paneles;
+}
+function publicarDespieceCubicaje(){
+  if(!_medidasDirty) return;
+  clearTimeout(_pubDespT);
+  _pubDespT=setTimeout(()=>{
+    const paneles=panelesMedidas();
+    const sig=JSON.stringify(paneles.map(x=>[x.code,x.largo,x.qty]).sort());
+    if(sig===_despSig){ _medidasDirty=false; return; }
+    _despSig=sig; _despTs=Date.now(); _medidasDirty=false;
+    const totales={porTipo:{},totalPzas:0,totalMl:0,totalM2:0};
+    CAT.forEach(p=>totales.porTipo[p.code]={pzas:0,ml:0,m2:0});
+    paneles.forEach(x=>{ const t=totales.porTipo[x.code];
+      t.pzas+=x.qty; t.ml+=x.largo*x.qty; t.m2+=x.largo*.6*x.qty;
+      totales.totalPzas+=x.qty; totales.totalMl+=x.largo*x.qty; });
+    totales.totalMl=+totales.totalMl.toFixed(2);
+    totales.totalM2=+(totales.totalMl*.6).toFixed(2);
+    const payload={ts:_despTs, source:'cubicaje', paneles, totales};
+    try{ localStorage.setItem(DESP_KEY, JSON.stringify(payload)); }catch(e){}
+    if(typeof fireDbLog!=='undefined' && fireDbLog){
+      try{ fireDbLog.ref('gamasur/despiece').set(payload).catch(()=>{}); }catch(e){}
+    }
+    updateDespBanner(payload, totales.totalPzas);
+  },600);
 }
 
 /* ============================================================
@@ -828,10 +863,11 @@ function calcular(){
 /* Publica el costo flete total para el Cuantificador (sobrescribe lo anterior).
    localStorage gamasur_flete (mismo origen) + Firebase gamasur/flete. */
 function publicarFlete(){
-  if(!lastReport) return;
+  if(!lastReport || !(lastReport.totalCosto>0)) return; // un 0 nunca sobrescribe el flete
   const payload = { ts: Date.now(), source:'cubicaje',
     total: lastReport.totalCosto, viajes: lastReport.ids.length,
-    piezas: lastReport.totalPzas, peso: lastReport.pesoTotal };
+    piezas: lastReport.totalPzas, paneles: panelesMedidas().reduce((s,x)=>s+x.qty,0),
+    peso: lastReport.pesoTotal };
   try{ localStorage.setItem('gamasur_flete', JSON.stringify(payload)); }catch(e){}
   if(typeof fireDbLog !== 'undefined' && fireDbLog){
     try{ fireDbLog.ref('gamasur/flete').set(payload).catch(()=>{}); }catch(e){}
@@ -1491,13 +1527,20 @@ function updateDespBanner(payload, total){
   const d=new Date(payload.ts||Date.now());
   const fecha=d.toLocaleString('es-MX',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
   b.style.display='block';
-  b.innerHTML='📦 Despiece del cuantificador: <b>'+total+'</b> piezas · '+fecha+
+  const porTipo=CAT.map(p=>{const q=(payload.paneles||[]).filter(x=>x.code===p.code)
+      .reduce((s,x)=>s+Math.floor(+x.qty||0),0); return q?p.code+' '+q:'';}).filter(Boolean).join(' · ');
+  b.innerHTML='✅ Espejo '+(payload.source==='cubicaje'?'desde Cubicaje':'del Cuantificador')+': <b>'+total+'</b> piezas'
+    +(porTipo?' · '+porTipo:'')+' · '+fecha+
     ' · <a href="#" onclick="loadDespiece(true);return false" style="color:var(--blue);font-weight:600">recargar</a>';
 }
 
 /* Aplica un payload {paneles:[{code,largo,qty}]} a las medidas y (opc) calcula */
 function applyDespiece(payload, autoCalc){
   if(!payload || !Array.isArray(payload.paneles)){ updateDespBanner(null); return; }
+  if(payload.source==='cubicaje' && (payload.ts||0) <= _despTs) return; // eco propio
+  _despTs=payload.ts||Date.now();
+  _despSig=JSON.stringify(payload.paneles.map(x=>[x.code,(+x.largo).toFixed(2),Math.floor(+x.qty||0)]).sort());
+  _medidasDirty=false;
   // Sobrescribir siempre, incluso vacío: ningún panel anterior queda oculto.
   CAT.forEach(p=>{ medidas[p.code]=[]; });
   let total=0;
@@ -1740,7 +1783,7 @@ async function exportarReportePDF(){
 </script>
 <div id="reportPDF"></div>
 <script type="application/json" id="gs-notas">
-{"version":"2026-12-18","ultimoCambio":"2026-12-18 · Publica costo flete total a gamasur_flete + Firebase gamasur/flete para el Cuantificador. Medidas de vehículos desbloqueables; lo último sobrescribe en localStorage gamasur_vehiculos y persiste al recargar. Despiece vacío sobrescribe medidas (sin paneles ocultos).","historial":["2026-12-18 vehículos editables con candado, despiece sobrescribe"],"ordenes":"Sobrescribir, no clonar. No cambiar diseño aprobado.","arquitectura":"HTML único; despiece gamasur_despiece + Firebase gamasur/despiece; vehículos gamasur_vehiculos","pendientes":["Login antes de uso público real"],"riesgos":["Firebase sin login"]}
+{"version":"2026-12-18b","ultimoCambio":"2026-12-18 · ESPEJO antifallo: editar medidas publica despiece source=cubicaje y el Cuantificador lo aplica (M18 incluido); flete 0 nunca sobrescribe. Publica costo flete total a gamasur_flete + Firebase gamasur/flete para el Cuantificador. Medidas de vehículos desbloqueables; lo último sobrescribe en localStorage gamasur_vehiculos y persiste al recargar. Despiece vacío sobrescribe medidas (sin paneles ocultos).","historial":["2026-12-18 vehículos editables con candado, despiece sobrescribe"],"ordenes":"Sobrescribir, no clonar. No cambiar diseño aprobado.","arquitectura":"HTML único; despiece gamasur_despiece + Firebase gamasur/despiece; vehículos gamasur_vehiculos","pendientes":["Login antes de uso público real"],"riesgos":["Firebase sin login"]}
 </script>
 </body>
 </html>
