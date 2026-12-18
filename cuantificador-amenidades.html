@@ -1361,7 +1361,7 @@ const STATE = {
   activePresetId: null,
   customers: [],
   config: {
-    utilidadPct: 0, descuentoPct: 0, descuentoOn: false, laborCost: 36500,
+    utilidadPct: 0, descuentoPct: 0, descuentoOn: false, laborCost: 0,
     fleteModo: 'cubicaje', fleteCubicaje: null, fleteUltimoValido: 0, espejoTs: 0,
     fleteUtilOn: false, fleteUtilPct: 0,
     anticipoPct: 100, iva: true, vigencia: null,
@@ -1663,9 +1663,8 @@ function computeFinancials() {
   const fleteEnlazado = STATE.config.fleteModo !== 'manual' && fc && Number(fc.total) > 0;
   // ANTIFALLO: el flete jamas queda en blanco ni en 0 si existe un precio valido.
   const laborBase = fleteEnlazado ? Number(fc.total)
-    : (Number(STATE.config.laborCost) > 0 ? Number(STATE.config.laborCost)
-    : (fc && Number(fc.total) > 0 ? Number(fc.total)
-    : (Number(STATE.config.fleteUltimoValido) || 0)));
+    : (STATE.config.fleteModo === 'manual' && Number(STATE.config.laborCost) > 0
+      ? Number(STATE.config.laborCost) : 0);
   const fleteFuente = fleteEnlazado ? 'cubicaje' : 'manual';
   // Utilidad de flete: % que SUMA sobre el flete; cliente solo ve el resultado.
   const fleteUtilPct = STATE.config.fleteUtilOn ? (Number(STATE.config.fleteUtilPct) || 0) : 0;
@@ -2182,6 +2181,14 @@ function renderPresets() {
   STATE.presets.forEach(p => {
     const card = document.createElement('div');
     card.className = 'preset-card' + (STATE.activePresetId === p.id ? ' active' : '');
+    card.style.cursor = 'pointer';
+    card.title = 'Tocar para aplicar este preset';
+    card.addEventListener('click', ev => {
+      if (ev.target.closest('button')) return;
+      STATE.activePresetId = p.id;
+      STATE.config.utilidadPct = Number(p.utilidad) || 0;
+      persistLocal(); markDirty(); renderAll();
+    });
     card.innerHTML = `
       <div class="pname">${p.nombre}</div>
       <div class="putility">+ ${fmtNum(p.utilidad,2)} %</div>
@@ -2201,18 +2208,18 @@ function renderPresets() {
       if (btn.dataset.act === 'apply') {
         STATE.activePresetId = id;
         STATE.config.utilidadPct = Number(p.utilidad) || 0;
-        document.getElementById('utilidadPct').value = Number(p.utilidad) || 0;
       }
       if (btn.dataset.act === 'edit') {
         const n = prompt('Nombre del cliente:', p.nombre); if (n === null) return;
         const u = prompt('Utilidad % a aplicar:', p.utilidad); if (u === null) return;
         p.nombre = n.trim() || p.nombre;
         p.utilidad = Number(u) || 0;
+        if (STATE.activePresetId === id) STATE.config.utilidadPct = p.utilidad;
       }
       if (btn.dataset.act === 'del') {
         if (!confirm(`¿Eliminar "${p.nombre}"?`)) return;
         STATE.presets = STATE.presets.filter(x => x.id !== id);
-        if (STATE.activePresetId === id) STATE.activePresetId = null;
+        if (STATE.activePresetId === id) { STATE.activePresetId = null; STATE.config.utilidadPct = 0; }
       }
       persistLocal(); markDirty(); renderAll();
     });
@@ -3691,10 +3698,11 @@ function syncFleteUI() {
   if (STATE.config.fleteModo === 'manual' && !(Number(STATE.config.laborCost) > 0)
       && fc && Number(fc.total) > 0) STATE.config.fleteModo = 'cubicaje';
   const enlazado = STATE.config.fleteModo !== 'manual' && fc && Number(fc.total) > 0;
+  if (enlazado) { STATE.config.laborCost = Number(fc.total); STATE.config.fleteUltimoValido = Number(fc.total); }
   if (inp) {
     inp.value = enlazado ? Number(fc.total)
-      : (Number(STATE.config.laborCost) > 0 ? Number(STATE.config.laborCost)
-      : (Number(STATE.config.fleteUltimoValido) || 0));
+      : (STATE.config.fleteModo === 'manual' && Number(STATE.config.laborCost) > 0 ? Number(STATE.config.laborCost) : '');
+    inp.placeholder = enlazado ? '' : 'Pendiente de cubicaje';
     inp.readOnly = !!enlazado;
     inp.style.background = enlazado ? '#eff6ff' : '';
     inp.title = enlazado ? 'Precio enlazado del Cubicaje' : 'Precio manual';
@@ -3706,7 +3714,7 @@ function syncFleteUI() {
     : (STATE.config.fleteModo === 'manual'
       ? '✏ <strong>Precio manual</strong> — ignora el cubicaje.'
         + (fc && isFinite(Number(fc.total)) ? '<br>Registro del cubicaje: ' + fmtMoney(fc.total) + (fc.viajes ? ' · ' + fc.viajes + ' viajes' : '') : '')
-      : '🚚 Esperando el cálculo del Cubicaje; mientras tanto se usa el precio capturado.');
+      : '🚚 <strong>Pendiente de cubicaje</strong>: aún no hay precio real del Cubicaje. No se inventa ninguna cifra.');
   if (bMan) bMan.style.display = enlazado ? '' : 'none';
   if (bCub) bCub.style.display = (STATE.config.fleteModo === 'manual' && fc && isFinite(Number(fc.total))) ? '' : 'none';
 }
@@ -3722,13 +3730,15 @@ function setFleteModo(modo) {
 }
 function aplicarFleteCubicaje(payload) {
   if (!payload || !(Number(payload.total) > 0)) return; // un 0 nunca sobrescribe un precio valido
-  STATE.config.fleteUltimoValido = Number(payload.total);
   const prev = STATE.config.fleteCubicaje;
-  if (prev && (payload.ts||0) && (prev.ts||0) && payload.ts <= prev.ts
-      && Number(prev.total) === Number(payload.total)) return;
+  const cambio = !prev || Number(prev.total) !== Number(payload.total)
+    || Number(STATE.config.laborCost) !== Number(payload.total);
+  STATE.config.fleteUltimoValido = Number(payload.total);
   STATE.config.fleteCubicaje = { total: Number(payload.total), viajes: payload.viajes||0,
     piezas: payload.piezas||0, peso: payload.peso||0, ts: payload.ts||Date.now() };
-  syncFleteUI(); persistLocal(); renderDocsOnly();
+  if (STATE.config.fleteModo !== 'manual') STATE.config.laborCost = Number(payload.total);
+  syncFleteUI();
+  if (cambio) { persistLocal(); renderDocsOnly(); validarEspejo(); }
 }
 function leerFleteCubicajeLocal() {
   try { const raw = localStorage.getItem('gamasur_flete'); if (raw) aplicarFleteCubicaje(JSON.parse(raw)); } catch(e){}
@@ -4500,6 +4510,14 @@ function initFirebase(){
 try{ const _gl=localStorage.getItem(LOGO_KEY); if(_gl) applyGlobalLogo(_gl); }catch(e){}
 leerFleteCubicajeLocal();
 initFirebase();
+function leerFleteRemoto(){
+  fetch(FB.databaseURL + '/gamasur/flete.json', { cache:'no-store' })
+    .then(r => r.ok ? r.json() : null)
+    .then(v => { if (v) aplicarFleteCubicaje(v); })
+    .catch(()=>{});
+}
+leerFleteRemoto();
+setInterval(() => { leerFleteCubicajeLocal(); leerFleteRemoto(); }, 5000);
 
 if (!('showSaveFilePicker' in window)) {
   document.getElementById('btnSave').textContent = '⬇ Exportar JSON'; // File System Access API no disponible en este navegador
@@ -4510,7 +4528,7 @@ if (!('showSaveFilePicker' in window)) {
 
 </script>
 <script type="application/json" id="gs-notas">
-{"version":"v11","ultimoCambio":"2026-12-18 · ESPEJO antifallo cuantificador=despiece=cubicaje (M18 editable en cubicaje regresa como tabla manual, sobrescribe si trae menos); flete jamas en blanco/0, manual en 0 se re-enlaza; banner de validacion por tipo y bloqueo de impresion con diferencias. Antes: Flete enlazado del Cubicaje (gamasur_flete + Firebase gamasur/flete) o manual ignorando cubicaje; utilidad de flete % que suma, cliente solo ve resultado; dona interna material/utilidad/flete/IVA/descuento; numero de cotizacion editable; RFC/RESICO emisor fuera de documentos; sin ajuste manual en General. Sobrescribir no clonar: importar tabla resetea todos los paneles y extras; precios solo visibles desde Gestor (venta sin IVA) con % de preset encima; utilidad interna en Cotización no imprimible; vigencia nunca vencida; merge de estado y sello _ts","historial":["v9 2026-12-18 sobrescribir/importar reset, precios Gestor, utilidad interna","v8 tabla ZWCAD/Excel, sync Firebase, despiece a Logística 3D"],"ordenes":"No cambiar diseño de formatos/PDF. Datos registrados sagrados. Importar sobrescribe paneles. Precios se editan solo en Gestor. Utilidad interna nunca en PDF.","arquitectura":"HTML único; STATE en localStorage cuantif_makros_v8 + Firebase gamasur/cuantificador; despiece gamasur_despiece + gamasur/despiece; precios gamasur_data + gamasur/db","pendientes":["Login antes de uso público real","Resumen Ejecutivo Modo Tabla ya incluido en aggregateAll"],"riesgos":["Firebase sin login: quien tenga el link ve/edita","Áreas y tabla manual se suman: importar resetea ambas"]}
+{"version":"v12","ultimoCambio":"2026-12-18 · Presets aplican al tocar tarjeta/botón; flete real se lee solo al abrir y cada 5 s sin entrar al 3D; sin precios semilla/prueba, pendiente de cubicaje si no hay real. Antes ESPEJO antifallo cuantificador=despiece=cubicaje (M18 editable en cubicaje regresa como tabla manual, sobrescribe si trae menos); flete jamas en blanco/0, manual en 0 se re-enlaza; banner de validacion por tipo y bloqueo de impresion con diferencias. Antes: Flete enlazado del Cubicaje (gamasur_flete + Firebase gamasur/flete) o manual ignorando cubicaje; utilidad de flete % que suma, cliente solo ve resultado; dona interna material/utilidad/flete/IVA/descuento; numero de cotizacion editable; RFC/RESICO emisor fuera de documentos; sin ajuste manual en General. Sobrescribir no clonar: importar tabla resetea todos los paneles y extras; precios solo visibles desde Gestor (venta sin IVA) con % de preset encima; utilidad interna en Cotización no imprimible; vigencia nunca vencida; merge de estado y sello _ts","historial":["v9 2026-12-18 sobrescribir/importar reset, precios Gestor, utilidad interna","v8 tabla ZWCAD/Excel, sync Firebase, despiece a Logística 3D"],"ordenes":"No cambiar diseño de formatos/PDF. Datos registrados sagrados. Importar sobrescribe paneles. Precios se editan solo en Gestor. Utilidad interna nunca en PDF.","arquitectura":"HTML único; STATE en localStorage cuantif_makros_v8 + Firebase gamasur/cuantificador; despiece gamasur_despiece + gamasur/despiece; precios gamasur_data + gamasur/db","pendientes":["Login antes de uso público real","Resumen Ejecutivo Modo Tabla ya incluido en aggregateAll"],"riesgos":["Firebase sin login: quien tenga el link ve/edita","Áreas y tabla manual se suman: importar resetea ambas"]}
 </script>
 </body>
 </html>
