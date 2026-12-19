@@ -5,7 +5,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>:root{--paper:#f0ede6;--card:#ffffff;--ink:#1c1916;--ink-soft:#6b6760;--ink-muted:#a09c96;--line:#e0dacb;--clay:#2563eb;--clay-pale:rgba(37,99,235,.10);--radius:14px;--pill:999px}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,sans-serif;line-height:1.5;min-height:100dvh}
+body{overflow-x:clip;background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,sans-serif;line-height:1.5;min-height:100dvh}
 .wrap{max-width:560px;margin:0 auto;padding:0 1.25rem 2.5rem}
 header{padding:2rem 0 1.2rem}
 .back{display:inline-flex;gap:.4rem;font-size:.8rem;font-weight:600;color:var(--ink-muted);text-decoration:none;margin-bottom:1.1rem}
@@ -48,4 +48,4 @@ if(!standalone){iHelp.hidden=false}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;iBox.hidden=false;iHelp.hidden=true});
 iBtn.addEventListener('click',async()=>{if(!deferredInstall)return;deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;iBox.hidden=true});
 addEventListener('appinstalled',()=>{iBox.hidden=true;iHelp.hidden=true});
-</script></body></html>
+</script><script type="application/json" id="gs-notas">{"version": "2026-12-19", "ultimo_cambio": "Icono PWA con logotipo Gama Sur, cache v2, leyes: guardado solo cambio real, telefono primero, sin scroll horizontal", "ordenes": ["logotipo dentro de la app no se toca, solo icono instalada", "diseno aprobado no cambia", "datos sagrados, sin ejemplos"], "arquitectura": "Francisco Cab/Gama Sur azul, PWA manifest+SW network-first, pagina general", "pendientes": ["renombrar repo a francisco-cab solo Alonso en GitHub Settings"], "riesgos": ["sin login en repo publico", "Android puede tardar en refrescar icono instalado; reinstalar desde link sin perder datos sincronizados"]}</script><script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}))}</script></body></html>

@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Control oficina · Francisco Cab</title><meta name="theme-color" content="#1e3a5f">
+<title>Control oficina · Francisco Cab</title><meta name="theme-color" content="#1e3a5f"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg" type="image/svg+xml"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Francisco Cab">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--paper:#eef2f7;--card:#fff;--ink:#16233a;--soft:#5b6b82;--line:#d7e0ec;--blue:#2563eb;--navy:#1e3a5f;--pale:rgba(37,99,235,.1);--green:#15803d;--greenp:#dcfce7;--red:#b91c1c;--radius:16px}
-*{box-sizing:border-box;margin:0;padding:0}body{background:var(--paper);color:var(--ink);font-family:Inter,system-ui,sans-serif;line-height:1.45;min-height:100dvh}
+*{box-sizing:border-box;margin:0;padding:0}body{overflow-x:clip;background:var(--paper);color:var(--ink);font-family:Inter,system-ui,sans-serif;line-height:1.45;min-height:100dvh}
 .wrap{max-width:760px;margin:0 auto;padding:0 1rem 2.5rem}header{padding:1.6rem 0 1rem}
 .back{display:inline-flex;font-size:.85rem;font-weight:700;color:var(--soft);text-decoration:none;margin-bottom:1rem}
 .kicker{font-size:.68rem;letter-spacing:.24em;text-transform:uppercase;color:var(--blue);font-weight:800}
@@ -59,13 +59,13 @@ footer{text-align:center;color:var(--soft);font-family:'DM Serif Display',serif;
 </div></section>
 <footer>Francisco <em>Cab</em></footer></div>
 
-<script type="application/json" id="gs-notas">{"version":"1.0","ultimo_cambio":"2026-12-19 Control oficina: vista jefe solo lectura, Alonso marca asistencia y adelantos","ordenes":["tarjeta en Negocios junto a Gama Sur","semana lunes-sabado completa, 500/dia, 500 extra semana pasada, saldo sabado 2500","jefe solo ve panel"],"arquitectura":"HTML unico, localStorage + Firebase RTDB REST gamasur/controlOficina, poll 5s","riesgos":["sin login: quien tenga el link puede abrir modo Alonso"]}</script>
+<script type="application/json" id="gs-notas">{"version": "2026-12-19", "ultimo_cambio": "Icono PWA con logotipo Gama Sur, cache v2, leyes: guardado solo cambio real, telefono primero, sin scroll horizontal", "ordenes": ["logotipo dentro de la app no se toca, solo icono instalada", "diseno aprobado no cambia", "datos sagrados, sin ejemplos"], "arquitectura": "Francisco Cab/Gama Sur azul, PWA manifest+SW network-first, control oficina localStorage+Firebase", "pendientes": ["renombrar repo a francisco-cab solo Alonso en GitHub Settings"], "riesgos": ["sin login en repo publico", "Android puede tardar en refrescar icono instalado; reinstalar desde link sin perder datos sincronizados"]}</script>
 <script>
 'use strict';
 const DB='https://launcher-gama-sur-default-rtdb.firebaseio.com/gamasur/controlOficina.json';
 const KEY='control_oficina_v1';
 const DIAS=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
-let editing=false, saveTimer=null;
+let editing=false, saveTimer=null, dirty=false;
 function mondayOf(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());const n=(x.getDay()+6)%7;x.setDate(x.getDate()-n);return x}
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function parseISO(s){const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)}
@@ -77,9 +77,10 @@ let current=state.current||iso(mondayOf(new Date()));
 if(!state.weeks[current]){state.weeks[current]={start:current,rate:500,days:[false,false,false,false,false,false],advances:[]}}
 const $=id=>document.getElementById(id);
 const money=n=>'$'+Number(n||0).toLocaleString('es-MX',{maximumFractionDigits:2});
-function week(){return state.weeks[current]}
+function week(){if(!state.weeks[current]){const ks=Object.keys(state.weeks).sort();const prev=ks.length?state.weeks[ks[ks.length-1]]:null;state.weeks[current]={start:current,rate:prev?prev.rate:500,days:[false,false,false,false,false,false],advances:[]}}return state.weeks[current]}
 function totals(){const w=week(),dias=w.days.filter(Boolean).length,total=dias*(+w.rate||0),adv=(w.advances||[]).reduce((s,a)=>s+(+a.amount||0),0);return{dias,total,adv,saldo:total-adv}}
 function fmtDate(d){return d.toLocaleDateString('es-MX',{day:'numeric',month:'short'})}
+function renderDerived(){const w=week(),t=totals();$('saldo').textContent=money(t.saldo);let rows='<div class="row"><span>'+t.dias+' días × '+money(w.rate)+'</span><b>'+money(t.total)+'</b></div>';(w.advances||[]).forEach(a=>{rows+='<div class="row"><span>'+escapeHtml(a.concept||'Adelanto')+'</span><b>− '+money(a.amount)+'</b></div>'});rows+='<div class="row total"><span>Saldo a pagar el sábado</span><b>'+money(t.saldo)+'</b></div>';$('rows').innerHTML=rows}
 function render(){
  const w=week(),t=totals(),mon=parseISO(current),sat=new Date(mon);sat.setDate(sat.getDate()+5);
  $('saldo').textContent=money(t.saldo);
@@ -89,10 +90,7 @@ function render(){
   const d=new Date(mon);d.setDate(d.getDate()+i);
   b.innerHTML='<div class="d">'+DIAS[i]+'</div><div>'+fmtDate(d)+'</div><div class="s">'+(yes?'✓ Asistió':'— No asistió')+'</div>';
   b.onclick=()=>{w.days[i]=!w.days[i];changed()};days.appendChild(b)});
- let rows='<div class="row"><span>'+t.dias+' días × '+money(w.rate)+'</span><b>'+money(t.total)+'</b></div>';
- (w.advances||[]).forEach(a=>{rows+='<div class="row"><span>'+escapeHtml(a.concept||'Adelanto')+'</span><b>− '+money(a.amount)+'</b></div>'});
- rows+='<div class="row total"><span>Saldo a pagar el sábado</span><b>'+money(t.saldo)+'</b></div>';
- $('rows').innerHTML=rows;
+ renderDerived();
  if(document.activeElement!==$('rate'))$('rate').value=w.rate;
  const advs=$('advs');advs.innerHTML='';
  (w.advances||[]).forEach((a,i)=>{const div=document.createElement('div');div.className='adv';
@@ -105,20 +103,17 @@ function render(){
  $('mode').classList.toggle('on',editing);
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function changed(renderNow=true){state.current=current;state.updatedAt=Date.now();localStorage.setItem(KEY,JSON.stringify(state));if(renderNow)render();else{const t=totals();$('saldo').textContent=money(t.saldo)}
- clearTimeout(saveTimer);saveTimer=setTimeout(push,700)}
-async function push(){try{$('sync').textContent='Guardando…';const r=await fetch(DB,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(state)});if(!r.ok)throw 0;$('sync').textContent='Guardado ✓ · sincronizado'}catch(e){$('sync').textContent='Sin conexión · guardado aquí'}}
-async function pull(){try{const r=await fetch(DB,{cache:'no-store'});if(!r.ok)return;const remote=await r.json();
+function changed(renderNow=true){state.current=current;state.updatedAt=Date.now();dirty=true;try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}if(renderNow)render();else renderDerived();clearTimeout(saveTimer);saveTimer=setTimeout(push,1200)}
+async function push(){if(!dirty)return;try{$('sync').textContent='Guardando…';const r=await fetch(DB,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(state)});if(!r.ok)throw 0;dirty=false;$('sync').textContent='Guardado ✓ · sincronizado'}catch(e){$('sync').textContent='Sin conexión · guardado aquí'}}
+async function pull(){if(editing&&document.activeElement&&/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;if(dirty){push();return}try{const r=await fetch(DB,{cache:'no-store'});if(!r.ok)return;const remote=await r.json();
  if(remote&&remote.weeks&&(remote.updatedAt||0)>(state.updatedAt||0)){state=remote;if(!state.weeks[current])state.weeks[current]={start:current,rate:500,days:[false,false,false,false,false,false],advances:[]};localStorage.setItem(KEY,JSON.stringify(state));render()}
  else if(!remote){push()}
  $('sync').textContent='Guardado ✓ · sincronizado'}catch(e){$('sync').textContent='Sin conexión · guardado aquí'}}
-function moveWeek(n){const d=parseISO(current);d.setDate(d.getDate()+7*n);current=iso(d);
- if(!state.weeks[current]){const prev=week();state.weeks[current]={start:current,rate:prev?prev.rate:500,days:[false,false,false,false,false,false],advances:[]}}
- state.current=current;localStorage.setItem(KEY,JSON.stringify(state));render()}
+function moveWeek(n){const d=parseISO(current);d.setDate(d.getDate()+7*n);current=iso(d);render()}
 $('prev').onclick=()=>moveWeek(-1);$('next').onclick=()=>moveWeek(1);
 $('mode').onclick=()=>{editing=!editing;render()};
 $('rate').oninput=e=>{week().rate=+e.target.value||0;changed(false)};
-$('addAdv').onclick=()=>{week().advances.push({concept:'Adelanto',amount:0});changed()};
+$('addAdv').onclick=()=>{week().advances.push({id:'CO-ADV-'+current+'-'+(week().advances.length+1),concept:'Adelanto',amount:0});changed()};
 render();pull();setInterval(pull,5000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
-</script></body></html>
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(dirty)push()}else pull()});addEventListener('pagehide',()=>{if(dirty)push()});
+</script><script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}))}</script></body></html>
