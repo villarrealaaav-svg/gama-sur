@@ -10,10 +10,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
-</head>
+<style>.fc-clock{width:100%;text-align:center;font-variant-numeric:tabular-nums;font-weight:700;color:#1e3a5f;letter-spacing:.04em;margin:0 auto .9rem;font-size:clamp(1.35rem,5vw,2rem);line-height:1.1}.fc-clock small{display:block;font-size:.62rem;letter-spacing:.22em;text-transform:uppercase;color:#6b6760;font-weight:700;margin-bottom:.25rem}
+.fc-clock{padding-top:1.2rem}</style></head>
 <body>
 
 <div class="wrap">
+<div class="fc-clock" aria-label="Hora actual"><small>Hora</small><span id="fcClock">--:--:--</span></div>
 
   <!-- ═══ IDENTITY ═══ -->
   <header class="id-header">
@@ -99,5 +101,5 @@
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="app.js"></script>
-</body>
+<script>(()=>{const el=document.getElementById('fcClock');const fmt=new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true});const tick=()=>{el.textContent=fmt.format(new Date())};tick();setInterval(tick,1000)})();</script></body>
 </html>
