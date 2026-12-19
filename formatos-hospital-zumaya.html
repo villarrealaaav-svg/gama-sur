@@ -8,17 +8,17 @@
 -->
 <script type="application/json" id="gs-notas">
 {
- "app": "GAMA SUR · Formatos de obra · solo Hospital Zumaya (un solo archivo HTML, sin internet)",
- "version": "3.0.1",
+ "app": "GAMA SUR · Formatos de obra · solo Hospital Zumaya (HTML único, sincroniza Firebase RTDB + IndexedDB offline)",
+ "version": "3.1.0",
  "ultimoCambio": {
-  "fecha": "2026-12-17",
-  "por": "Claude",
-  "que": "v3.0.1: base de datos nueva y botón para borrar datos de prueba. v3.0.0: Guardado automático al capturar (reemplaza el archivo de la semana); Cab = administrador y Griselda = residente del hospital; historial en dos vistas (por semana / por tipo) con buscador y filtro de semana; Especificación de materiales y nuevo formato Herramienta y equipo por partida o frente; pendientes de la semana anterior hacia la nueva proyección; tablero de cumplimiento; vista previa del PDF.",
-  "anterior": "v2.1.0: obra fija, un archivo por tarjeta y semana, proyección por nivel y ejes, resultado de proyección, causas ampliables, firmas fijas."
+  "fecha": "2026-12-19",
+  "por": "Muse",
+  "que": "v3.1.0: sincronización en vivo multi-dispositivo (Firebase RTDB nodo gamasur/hospitalZumaya, merge por documento, IndexedDB offline, indicador En vivo); semana calculada desde lunes 21-sep-2026 (19-dic = semana 13), semilla semana 1 inconsistente se corrige; responsive cel/tablet/lap/HDMI.",
+  "anterior": "v3.0.1: base de datos nueva y botón para borrar datos de prueba. v3.0.0: Guardado automático al capturar (reemplaza el archivo de la semana); Cab = administrador y Griselda = residente del hospital; historial en dos vistas (por semana / por tipo) con buscador y filtro de semana; Especificación de materiales y nuevo formato Herramienta y equipo por partida o frente; pendientes de la semana anterior hacia la nueva proyección; tablero de cumplimiento; vista previa del PDF."
  },
  "ordenes": [
   "AL TERMINAR CUALQUIER CAMBIO: actualizar 'version', 'ultimoCambio' y agregar una línea a 'historial' (máximo 15, borrar las más viejas). Si no se hace, el trabajo no está terminado.",
-  "Archivo único y autosuficiente: abre sin internet. Prohibido CDN, <link> externos o fuentes web.",
+  "Archivo único: sin CDN ni fuentes web; único servicio externo Firebase RTDB REST para sincronizar (orden Alonso 2026-12-19). Offline sigue capturando en IndexedDB.",
   "Peso: no duplicar base64. Fuentes e imágenes viven UNA vez en window.GS_RES (fuentes ya recortadas a latín). Imágenes nuevas: PNG cuantizado o JPEG de máximo 60 KB. Informar el peso final.",
   "No cambiar los nombres de colecciones (obras, registros, contenido, firmas, fotos) ni la estructura de 'datos' de los formatos: rompería respaldos y capturas existentes. Si es inevitable, agregar migración que lea el formato viejo.",
   "No modificar ni borrar datos capturados por el usuario sin instrucción explícita.",
@@ -36,7 +36,8 @@
   "Interruptores: MULTI_OBRA (false = solo Hospital Zumaya); bloqueado:true en el formato RA (Nómina). Para desbloquear Nómina quitar esa propiedad.",
   "Hacer solo lo pedido. No agregar pantallas, formatos ni funciones no solicitadas.",
   "Antes de entregar: abrir en Chromium sin errores de consola; crear PS, AS, REQ, guardar, recargar y confirmar que persisten; descargar un PDF y revisarlo una vez.",
-  "Responder al usuario corto y directo; separar hechos, supuestos y recomendaciones."
+  "Responder al usuario corto y directo; separar hechos, supuestos y recomendaciones.",
+  "Semana obra: inicio lunes 2026-09-21 = semana 1 lun-sáb; semanaCalculada() manda en semilla/corrección. Cambio manual marca semanaManual para el merge."
  ],
  "arquitectura": [
   "Datos: obras/{id}, registros/{id} (índice liviano: tipo, folio, semana, inicio, fecha, resumen), contenido/{id} (datos completos), firmas/{id}, fotos/{id}. Local: IndexedDB 'gamasur-formatos'.",
@@ -51,12 +52,13 @@
   "Las firmas ya dibujadas en archivos viejos conservan su imagen; solo los nombres de Elabora y Revisa se reimponen al abrir."
  ],
  "riesgos": [
-  "Los datos viven solo en el navegador de un equipo: no se comparten entre el jefe y el residente. Respaldo JSON manual cada semana (la app avisa a los 7 días).",
+  "Datos sincronizados Firebase RTDB sin login: quien tenga el enlace ve y edita todo. Respaldo JSON manual cada semana sigue recomendado.",
   "Si se borran datos del navegador se pierde todo lo no respaldado. Abrir con Chrome o Edge; algunos navegadores no guardan al abrir como archivo.",
   "Sin login: quien tenga el archivo ve y edita todo. Antes de publicar en GitHub Pages o Firebase agregar autenticación y reglas de acceso.",
   "Fotos se guardan como base64 comprimido en el equipo: muchas fotos llenan el espacio y engordan el respaldo."
  ],
  "historial": [
+  "2026-12-19 v3.1.0 · Sync en vivo multi-dispositivo Firebase+IndexedDB, semana desde 21-sep-2026 (semana 13 el 19-dic), responsive cel/tablet/lap/HDMI.",
   "2026-12-17 v3.0.1 · Base de datos nueva (gamasur-hz-v3) para no mezclar datos de versiones anteriores que compartían el almacenamiento del navegador; versión visible en el encabezado; botón Borrar todos los datos en Ajustes.",
   "2026-12-16 v3.0.0 · Autoguardado; roles Cab administrador y Griselda residente; historial por semana y por tipo con buscador; partidas en EM; nuevo formato HE; pendientes, tablero de cumplimiento y vista previa PDF.",
   "2026-12-16 v2.1.0 · Obra fija; un archivo por tarjeta y semana (id determinista, guardar reemplaza); Proyección con nivel PB-4to y ejes 1-16 / A-F; Resultado de proyección; causas ampliables en contenido/_listas; firmas fijas; eliminar archivos.",
@@ -236,12 +238,19 @@ details.nt{margin-top:8px}details.nt summary{cursor:pointer;font-weight:600;min-
 .plist{display:grid;gap:8px}.plist .btn{display:flex;justify-content:space-between;align-items:center;text-align:left;min-height:50px;gap:10px}.plist .btn small{color:var(--soft);font-size:12px;white-space:nowrap}
 .tb{display:grid;grid-template-columns:34px 1fr 46px;gap:10px;align-items:center;margin:6px 0;font-size:13px}.tb .bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden}.tb .bar i{display:block;height:100%;background:var(--azul)}.tb b{text-align:right}
 iframe.pvw{width:100%;height:58vh;border:1px solid var(--line);border-radius:10px;background:#fff}
+.chip.sync{cursor:default;font-size:12px;padding:8px 10px}
+@media(max-width:767px){main{padding:14px 12px}.top{gap:8px;padding:10px 12px}.chip{padding:8px 10px;font-size:13px}.chip.sync{max-width:34vw}.tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tile{min-height:104px;padding:12px}.obra{grid-template-columns:minmax(0,1fr)}.card{padding:14px}.hist .acc{flex-wrap:wrap;justify-content:flex-end}.barra .btn{max-width:none}}
+@media(min-width:768px) and (max-width:1099px){main{max-width:980px}.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1100px){main{max-width:1280px}.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:1600px){body{font-size:18px}main{max-width:1500px}h1{font-size:42px}.tile{min-height:128px}}
+img,iframe{max-width:100%}
 </style>
 </head>
 <body>
 <header class="top">
   <img alt="GAMA SUR">
-  <div class="marca"><b>GAMA SUR</b><span>Hospital Zumaya · formatos de obra · v3.0.1</span></div>
+  <div class="marca"><b>GAMA SUR</b><span>Hospital Zumaya · formatos de obra · v3.1.0</span></div>
+  <span class="chip sync" id="syncEstado" role="status">Sincronizando…</span>
   <button class="chip modo" id="btnModo" type="button">Noche</button>
   <button class="chip" id="btnObra" type="button">Obras</button>
 </header>
@@ -665,10 +674,16 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 [['Regular','400','normal'],['SemiBold','600','normal'],['Bold','700','normal'],['Italic','400','italic']].forEach(([k,w,st])=>{const f=new FontFace('M',u(R.fuentes[k]),{weight:w,style:st});f.load().then(()=>document.fonts.add(f)).catch(()=>{})});
 const i=document.querySelector('.top img');if(i)i.src=R.img.logo;}catch(e){}})();
 </script>
-<script>/* Versión sin internet: sustituye la nube por almacenamiento en el propio equipo (IndexedDB). */
+<script>/* Capa de datos: IndexedDB local (offline) + sincronización en vivo Firebase RTDB (nodo gamasur/hospitalZumaya).
+   Merge por documento: gana el más nuevo (meta.t); la obra legada con semana mayor gana sobre una semilla semana 1.
+   Equipo con datos sube; equipo vacío baja. Sin login: quien tenga el enlace ve y edita (riesgo en gs-notas). */
 (() => {
-  const store = new Map(); const subs = new Set();
-  let idb = null;
+  const store = new Map(), meta = new Map(), subs = new Set();
+  const REMOTO = 'https://launcher-gama-sur-default-rtdb.firebaseio.com/gamasur/hospitalZumaya/docs';
+  let idb = null, enVivo = false, sincronizando = false;
+  const enc = k => btoa(unescape(encodeURIComponent(k))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const dec = k => { try { return decodeURIComponent(escape(atob(k.replace(/-/g, '+').replace(/_/g, '/')))); } catch (e) { return null; } };
+  const estado = txt => { window.GS_SYNC = txt; const el = document.getElementById('syncEstado'); if (el) el.textContent = txt; };
   const abrir = () => new Promise(ok => {
     try {
       const r = indexedDB.open('gamasur-hz-v3', 1);
@@ -677,22 +692,117 @@ const i=document.querySelector('.top img');if(i)i.src=R.img.logo;}catch(e){}})()
     } catch (e) { ok(null); }
   });
   const tx = (modo, fn) => new Promise((ok, mal) => { if (!idb) return ok(); const t = idb.transaction('docs', modo); fn(t.objectStore('docs')); t.oncomplete = () => ok(); t.onerror = () => mal(t.error); });
+  const guardarMeta = () => tx('readwrite', s => s.put(Object.fromEntries(meta), '__meta')).catch(() => {});
   async function cargar() {
     idb = await abrir();
-    if (!idb) return;
-    await new Promise(ok => { const t = idb.transaction('docs', 'readonly'); const c = t.objectStore('docs').openCursor(); c.onsuccess = () => { const cur = c.result; if (cur) { store.set(cur.key, cur.value); cur.continue(); } else ok(); }; c.onerror = () => ok(); });
+    if (idb) await new Promise(ok => { const t = idb.transaction('docs', 'readonly'); const c = t.objectStore('docs').openCursor(); c.onsuccess = () => { const cur = c.result; if (cur) { if (cur.key === '__meta') { for (const [k, v] of Object.entries(cur.value || {})) meta.set(k, v); } else store.set(cur.key, cur.value); cur.continue(); } else ok(); }; c.onerror = () => ok(); });
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { }
   }
   const listo = cargar();
   const avisar = () => setTimeout(() => subs.forEach(f => f()), 0);
+  const tDe = (k, v) => meta.get(k) || (v && (v.actualizado || v.creado)) || ((k.startsWith('contenido/') || k.startsWith('firmas/')) ? (store.get('registros/' + k.split('/')[1])?.actualizado || 0) : 0);
+  const envoltura = k => store.has(k) ? { v: store.get(k), t: tDe(k, store.get(k)) || Date.now() } : { v: null, t: meta.get(k) || Date.now(), del: true };
+  /* Pendientes offline persistidos */
+  const pend = () => { try { return JSON.parse(localStorage.getItem('gs-hz-pend') || '{}'); } catch (e) { return {}; } };
+  const guardarPend = o => { try { localStorage.setItem('gs-hz-pend', JSON.stringify(o)); } catch (e) { } };
+  async function subir(k, w) {
+    w = w || envoltura(k);
+    try {
+      const r = await fetch(REMOTO + '/' + enc(k) + '.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(w) });
+      if (!r.ok) throw new Error(r.status);
+      const o = pend(); delete o[k]; guardarPend(o); enVivo = true; estado('● En vivo · guardado ✓');
+      return true;
+    } catch (e) { const o = pend(); o[k] = w; guardarPend(o); enVivo = false; estado('○ Sin conexión · guardado en este equipo'); return false; }
+  }
+  async function subirVarios(ks) {
+    for (let i = 0; i < ks.length;) {
+      const lote = {}; let bytes = 0;
+      while (i < ks.length && bytes < 700000) { const w = envoltura(ks[i]); lote[enc(ks[i])] = w; bytes += JSON.stringify(w).length; i++; }
+      try {
+        const r = await fetch(REMOTO + '.json', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(lote) });
+        if (!r.ok) throw new Error(r.status);
+      } catch (e) { const o = pend(); for (const k of ks) o[k] = envoltura(k); guardarPend(o); enVivo = false; estado('○ Sin conexión · guardado en este equipo'); return false; }
+    }
+    enVivo = true; estado('● En vivo · guardado ✓'); return true;
+  }
+  /* ¿Gana el remoto w sobre lo local en k? Devuelve true/false/'subir' */
+  function ganaRemoto(k, w) {
+    if (!w || typeof w !== 'object' || !('v' in w)) return false;
+    const hayLocal = store.has(k), lv = store.get(k), lt = hayLocal ? tDe(k, lv) : (meta.get(k) || 0), rt = w.t || (w.v && (w.v.actualizado || w.v.creado)) || 0;
+    if (k.startsWith('obras/') && hayLocal && w.v) {
+      const lm = lv.semanaManual || 0, rm = w.v.semanaManual || 0;
+      if (lm && lm > rt) return 'subir';
+      if (rm && rm > lt) return true;
+      if ((w.v.semana || 0) !== (lv.semana || 0)) return (w.v.semana || 0) > (lv.semana || 0) ? true : 'subir';
+    }
+    if (rt > lt) return true;
+    if (rt < lt) return 'subir';
+    return hayLocal && JSON.stringify(lv) !== JSON.stringify(w.v) ? 'subir' : false;
+  }
+  async function aplicarRemoto(k, w) {
+    const g = ganaRemoto(k, w);
+    if (g === 'subir') { await subir(k); return; }
+    if (!g) return;
+    if (w.del || w.v == null) { store.delete(k); meta.set(k, w.t || Date.now()); await tx('readwrite', s => s.delete(k)); }
+    else { store.set(k, w.v); meta.set(k, w.t || tDe(k, w.v)); await tx('readwrite', s => s.put(w.v, k)); }
+    guardarMeta(); avisar();
+  }
+  async function bajarTodo() {
+    if (sincronizando) return; sincronizando = true;
+    try {
+      const r = await fetch(REMOTO + '.json', { cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status);
+      const remoto = (await r.json()) || {};
+      const subirKs = [];
+      for (const [ek, w] of Object.entries(remoto)) {
+        const k = dec(ek); if (!k) continue;
+        const g = ganaRemoto(k, w);
+        if (g === 'subir') subirKs.push(k);
+        else if (g) await aplicarRemoto(k, w);
+      }
+      for (const k of store.keys()) if (!(enc(k) in remoto)) subirKs.push(k);
+      const o = pend(); for (const k of Object.keys(o)) if (!subirKs.includes(k)) subirKs.push(k);
+      if (subirKs.length) await subirVarios([...new Set(subirKs)]);
+      else { enVivo = true; estado('● En vivo · guardado ✓'); }
+    } catch (e) { enVivo = false; estado('○ Sin conexión · guardado en este equipo'); }
+    sincronizando = false;
+  }
+  function escuchar() {
+    try {
+      const es = new EventSource(REMOTO + '.json');
+      const manejar = e => {
+        let d; try { d = JSON.parse(e.data); } catch (x) { return; }
+        if (!d) return;
+        enVivo = true; estado('● En vivo · guardado ✓');
+        if (d.path === '/') { const o = d.data || {}; for (const [ek, w] of Object.entries(o)) { const k = dec(ek); if (k) aplicarRemoto(k, w); } }
+        else if (d.path && d.path.startsWith('/')) {
+          const partes = d.path.slice(1).split('/');
+          if (partes.length === 1 && d.data && typeof d.data === 'object' && 'v' in d.data) { const k = dec(partes[0]); if (k) aplicarRemoto(k, d.data); }
+          else bajarTodo();
+        }
+      };
+      es.addEventListener('put', manejar); es.addEventListener('patch', manejar);
+      es.onerror = () => { if (!enVivo) estado('○ Sin conexión · guardado en este equipo'); };
+    } catch (e) { }
+  }
+  listo.then(async () => { estado('Sincronizando…'); await bajarTodo(); escuchar(); avisar(); });
+  setInterval(() => { if (!document.hidden) bajarTodo(); }, 20000);
+  addEventListener('online', bajarTodo); addEventListener('focus', bajarTodo);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) bajarTodo(); });
   const snap = p => { const v = store.get(p); return { id: p.split('/').pop(), exists: !!v, data: () => v && JSON.parse(JSON.stringify(v)), metadata: { fromCache: false, hasPendingWrites: false } }; };
+  async function escribir(p, v) {
+    await listo;
+    if (v == null) { store.delete(p); meta.set(p, Date.now()); await tx('readwrite', s => s.delete(p)); }
+    else { store.set(p, v); meta.set(p, Date.now()); await tx('readwrite', s => s.put(v, p)); }
+    guardarMeta(); avisar(); subir(p);
+  }
   function docRef(p) {
     return {
       id: p.split('/').pop(), path: p,
       get: async () => { await listo; return snap(p); },
-      set: async d => { await listo; const v = JSON.parse(JSON.stringify(d)); store.set(p, v); await tx('readwrite', s => s.put(v, p)); avisar(); },
-      update: async d => { await listo; const v = { ...(store.get(p) || {}), ...JSON.parse(JSON.stringify(d)) }; store.set(p, v); await tx('readwrite', s => s.put(v, p)); avisar(); },
-      delete: async () => { await listo; store.delete(p); await tx('readwrite', s => s.delete(p)); avisar(); },
+      set: async d => escribir(p, JSON.parse(JSON.stringify(d))),
+      update: async d => { await listo; return escribir(p, { ...(store.get(p) || {}), ...JSON.parse(JSON.stringify(d)) }); },
+      delete: async () => escribir(p, null),
       onSnapshot: n => { const f = () => n(snap(p)); subs.add(f); listo.then(f); return () => subs.delete(f); },
       collection: c => coll(p + '/' + c)
     };
@@ -722,7 +832,7 @@ const i=document.querySelector('.top img');if(i)i.src=R.img.logo;}catch(e){}})()
   window.claude = { use: async n => ({ db, user, downloads })[n] || null };
 
   window.GS_LOCAL = {
-    borrarTodo: async () => { await listo; store.clear(); await tx('readwrite', s => s.clear()); avisar(); },
+    borrarTodo: async () => { await listo; const ks = [...store.keys()]; store.clear(); for (const k of ks) meta.set(k, Date.now()); await tx('readwrite', s => { s.clear(); s.put(Object.fromEntries(meta), '__meta'); }); avisar(); subirVarios(ks); },
     sinIDB: () => !idb,
     resumen: () => { let fotos = 0, regs = 0; for (const k of store.keys()) { if (k.startsWith('fotos/')) fotos++; if (k.startsWith('registros/')) regs++; } return { fotos, regs }; },
     exportar: async () => {
@@ -735,12 +845,12 @@ const i=document.querySelector('.top img');if(i)i.src=R.img.logo;}catch(e){}})()
       await listo;
       const j = JSON.parse(await file.text());
       if (j.app !== 'gamasur-formatos' || !j.docs) throw new Error('archivo');
-      let n = 0;
+      let n = 0; const ks = [];
       for (const [k, v] of Object.entries(j.docs)) {
         if (typeof k !== 'string' || !/^(obras|registros|contenido|firmas|fotos)\/[\w.~:@+-]+$/.test(k) || !v || typeof v !== 'object') continue;
-        store.set(k, v); await tx('readwrite', s => s.put(v, k)); n++;
+        store.set(k, v); meta.set(k, Date.now()); await tx('readwrite', s => s.put(v, k)); ks.push(k); n++;
       }
-      avisar(); return n;
+      guardarMeta(); avisar(); subirVarios(ks); return n;
     }
   };
 })();
@@ -1336,6 +1446,9 @@ $('#btnModo').onclick = () => modo(document.documentElement.dataset.modo === 'di
 const fotoCache = new Map();
 /* ---------- Constantes de esta versión (una sola obra) ---------- */
 const MULTI_OBRA = false;
+const OBRA_INICIO = '2026-09-21'; /* lunes semana 1, lun-sáb */
+const semanaCalculada = () => { const ini = C.parse(OBRA_INICIO), lun = C.parse(C.lunes()); return Math.max(1, Math.floor((lun - ini) / 6048e5) + 1); };
+const lunesDeSemana = n => { const d = C.parse(OBRA_INICIO); d.setDate(d.getDate() + 7 * (n - 1)); return C.iso(d); };
 const OBRA_BASE = { id: 'hospital-zumaya', nombre: 'Hospital Zumaya', clave: 'HZ', ubicacion: 'Villahermosa, Tab.', partida: 'Bastidor metálico (muros de tablaroca y Durock)', baseCalculo: '2,080.41 ML · altura 3.05 m', lugarEntrega: 'Obra Hospital Zumaya', residente: 'Ing. Griselda Herrera Alonso', administrador: 'Arq. Francisco Javier Cab Ruiz', superintendente: '' };
 const act = () => FMT.lista.filter(f => !f.bloqueado);
 const DIAS_N = ['L', 'Ma', 'Mi', 'J', 'V', 'S'];
@@ -1516,8 +1629,12 @@ async function iniciar() {
     clearTimeout(t); S.error = '';
     S.obras = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
     S.cargado.obras = true;
-    if (!MULTI_OBRA && snap.empty && !S.sembrada && S.puede) { S.sembrada = true; S.db.doc('obras/' + OBRA_BASE.id).get().then(d => { if (!d.exists) { const { id, ...v } = OBRA_BASE; return S.db.doc('obras/' + id).set({ ...v, semana: 1, inicio: C.lunes(), actualizado: Date.now(), por: S.uid || '' }); } }).catch(() => { }); }
+    if (!MULTI_OBRA && snap.empty && !S.sembrada && S.puede) { S.sembrada = true; S.db.doc('obras/' + OBRA_BASE.id).get().then(d => { if (!d.exists) { const { id, ...v } = OBRA_BASE; const sem = semanaCalculada(); return S.db.doc('obras/' + id).set({ ...v, semana: sem, inicio: lunesDeSemana(sem), actualizado: Date.now(), por: S.uid || '' }); } }).catch(() => { }); }
     { const ob = S.obras.find(x => x.id === OBRA_BASE.id); if (ob && S.puede && !S.fijando) { const { id, ...base } = OBRA_BASE; if (Object.keys(base).some(k => ob[k] !== base[k])) { S.fijando = true; S.db.doc('obras/' + id).update({ ...base, actualizado: Date.now() }).finally(() => { S.fijando = false; }); } } }
+    { const ob = S.obras.find(x => x.id === OBRA_BASE.id), sem = semanaCalculada();
+      if (ob && S.puede && !S.fijando && (ob.semana || 0) < sem && ob.inicio !== lunesDeSemana(ob.semana || 1) && !ob.semanaManual) {
+        S.fijando = true; S.db.doc('obras/' + ob.id).update({ semana: sem, inicio: lunesDeSemana(sem), actualizado: Date.now() }).finally(() => { S.fijando = false; });
+      } }
     if (!S.obras.find(o => o.id === S.obraId)) S.obraId = S.obras[0]?.id || null;
     if (S.vista !== 'editor') render(); else pintarChip();
   }, e => { clearTimeout(t); S.error = 'No se pudieron leer las obras (' + e.code + ').'; render(); });
@@ -1550,7 +1667,7 @@ function avisos() {
   let h = '';
   if (S.error) h += `<div class="aviso err">${esc(S.error)}</div>`;
   if (S.vista === 'inicio' && S.cargado.obras && window.GS_LOCAL?.sinIDB()) h += '<div class="aviso err">Este navegador no permite guardar datos al abrir el archivo así: lo que captures se perderá al cerrar. Ábrelo con Chrome o Edge.</div>';
-  if (S.vista === 'inicio' && S.regs.length) { const ult = Number(ls.get('gs-resp') || 0), dd = Math.floor((Date.now() - ult) / 864e5); if (!ult || dd >= 7) h += `<div class="aviso">${ult ? `Hace ${dd} días sin respaldo.` : 'Todavía no has descargado un respaldo.'} Los datos viven solo en este equipo. <button class="btn s" data-a="respaldo" style="margin-left:6px">Descargar respaldo</button></div>`; }
+  if (S.vista === 'inicio' && S.regs.length) { const ult = Number(ls.get('gs-resp') || 0), dd = Math.floor((Date.now() - ult) / 864e5); if (!ult || dd >= 7) h += `<div class="aviso">${ult ? `Hace ${dd} días sin respaldo.` : 'Todavía no has descargado un respaldo.'} Los datos se sincronizan entre dispositivos; el respaldo sigue siendo tu copia segura. <button class="btn s" data-a="respaldo" style="margin-left:6px">Descargar respaldo</button></div>`; }
   if (!S.puede) h += `<div class="aviso">Puedes ver y descargar los formatos, pero no guardar cambios. Pide al dueño de la app que te comparta como Editor.</div>`;
   return h;
 }
@@ -1630,7 +1747,7 @@ async function cambiarSemana(sig) {
   let n = Number($('#swN')?.value) || o.semana || 1, ini = $('#swI')?.value || o.inicio || C.lunes();
   if (sig) { n += 1; const d = C.parse(ini) || new Date(); d.setDate(d.getDate() + 7); ini = C.iso(d); }
   ini = C.lunes(C.parse(ini) || new Date());
-  try { await S.db.doc('obras/' + o.id).update({ semana: n, inicio: ini, actualizado: Date.now(), por: S.uid || '' }); if (sig) toast(`Semana ${n} abierta. Los formatos nuevos nacen en esta semana.`); }
+  try { await S.db.doc('obras/' + o.id).update({ semana: n, inicio: ini, semanaManual: Date.now(), actualizado: Date.now(), por: S.uid || '' }); if (sig) toast(`Semana ${n} abierta. Los formatos nuevos nacen en esta semana.`); }
   catch (e) { toast('No se pudo cambiar la semana.'); }
 }
 
@@ -1871,7 +1988,7 @@ async function vistaPrevia() {
 function respaldoHTML() {
   if (!window.GS_LOCAL) return '';
   const r = window.GS_LOCAL.resumen();
-  return `<div class="card"><h2>Respaldo de datos</h2><p class="sub" style="margin-bottom:12px">Esta versión guarda todo solo en este equipo (${r.regs} formatos, ${r.fotos} fotos). Descarga un respaldo cada semana y guárdalo en tu correo o en la nube; si se borran los datos del navegador, con el respaldo los recuperas.</p>
+  return `<div class="card"><h2>Respaldo de datos</h2><p class="sub" style="margin-bottom:12px">Esta versión sincroniza entre dispositivos y guarda copia en este equipo (${r.regs} formatos, ${r.fotos} fotos). Descarga un respaldo cada semana y guárdalo en tu correo o en la nube; si se borran los datos del navegador, con el respaldo los recuperas.</p>
     ${window.GS_LOCAL.sinIDB() ? '<div class="aviso err">Este navegador no permite guardar datos al abrir el archivo así. Lo que captures se perderá al cerrar. Ábrelo con Chrome o Edge.</div>' : ''}
     <div class="add"><button class="btn p" data-a="respaldo">Descargar respaldo</button><label class="btn cam">Restaurar respaldo<input type="file" accept=".json,application/json" data-importar="1"></label><button class="btn x" data-a="borrarTodo">Borrar todos los datos</button></div><p class="sub" style="font-size:13px;margin:10px 0 0">Versión v3.0.1. Si ves datos viejos, descarga un respaldo si los necesitas y usa “Borrar todos los datos”: la obra se vuelve a cargar limpia.</p></div>`;
 }
