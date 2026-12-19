@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Administración Hospital Zumaya · Francisco Cab</title><meta name="theme-color" content="#1e3a5f"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg" type="image/svg+xml"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Francisco Cab">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>:root{--paper:#f0ede6;--card:#ffffff;--ink:#1c1916;--ink-soft:#6b6760;--ink-muted:#a09c96;--line:#e0dacb;--clay:#2563eb;--navy:#1e3a5f;--clay-pale:rgba(37,99,235,.10);--radius:14px;--pill:999px}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{overflow-x:clip;background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,sans-serif;line-height:1.5;min-height:100dvh}
+.wrap{max-width:560px;margin:0 auto;padding:0 1.25rem 2.5rem}
+header{padding:2rem 0 1.2rem}
+.back{display:inline-flex;gap:.4rem;font-size:.8rem;font-weight:600;color:var(--ink-muted);text-decoration:none;margin-bottom:1.1rem}
+.kicker{font-size:.68rem;letter-spacing:.26em;text-transform:uppercase;color:var(--clay);font-weight:700}
+h1{font-family:'DM Serif Display',Georgia,serif;font-weight:600;font-size:clamp(2rem,8vw,2.7rem);line-height:1.02;letter-spacing:-.02em;margin-top:.5rem}
+h1 em{font-style:italic;color:var(--navy)}
+.sub{font-size:.9rem;color:var(--ink-soft);margin-top:.65rem;max-width:42rem}
+nav{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.2rem 0 1.6rem}
+nav a{padding:.5rem .95rem;border:1px solid var(--line);border-radius:var(--pill);background:var(--card);color:var(--ink);text-decoration:none;font-size:.82rem;font-weight:600}
+nav a.activo{background:var(--navy);border-color:var(--navy);color:var(--card)}
+.label{font-size:.65rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-muted);margin:1.6rem 0 .8rem;display:flex;align-items:center;gap:.7rem}
+.label::after{content:'';flex:1;height:1px;background:var(--line)}
+.grid{display:grid;grid-template-columns:1fr;gap:.75rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:1.15rem 1.25rem;position:relative;overflow:hidden}
+.card::before{content:'';position:absolute;left:0;top:0;width:4px;height:100%;background:var(--clay)}
+.code{display:inline-block;font-size:.68rem;font-weight:700;letter-spacing:.12em;color:var(--clay);background:var(--clay-pale);border-radius:var(--pill);padding:.22rem .6rem;margin-bottom:.55rem}
+.name{font-family:'DM Serif Display',Georgia,serif;font-weight:600;font-size:1.12rem;line-height:1.2}
+.desc{font-size:.85rem;color:var(--ink-soft);margin-top:.3rem}
+.role{font-size:.68rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--clay)}
+.person{font-family:'DM Serif Display',Georgia,serif;font-size:1.08rem;line-height:1.25;margin-top:.35rem}
+.sign{margin-top:.8rem;padding-top:.7rem;border-top:1px solid var(--line);font-size:.82rem;color:var(--ink-soft)}
+.sign strong{color:var(--ink);letter-spacing:.08em}
+.note{background:var(--card);border:1px dashed var(--line);border-radius:var(--radius);padding:1rem 1.15rem;font-size:.87rem;color:var(--ink-soft)}
+.note strong{color:var(--ink)}
+ul{margin:.45rem 0 0 1.1rem}
+li{margin:.3rem 0}
+footer{text-align:center;font-family:'DM Serif Display',Georgia,serif;font-style:italic;color:var(--ink-muted);padding:2rem 0 0}
+@media(min-width:700px){.wrap{max-width:900px;padding:0 2rem 3rem}.grid{grid-template-columns:1fr 1fr}h1{font-size:3.2rem}}
+@media(min-width:1100px){.wrap{max-width:1240px}body{font-size:17px}.grid{grid-template-columns:repeat(3,1fr)}h1{font-size:3.8rem}.sub{font-size:1rem}}
+</style></head><body><div class="wrap">
+<header><a class="back" href="negocios.html">‹ Negocios</a>
+<div class="kicker">Francisco Cab · Negocios</div>
+<h1>Administración <em>Hospital Zumaya</em></h1>
+<p class="sub">Administración de obra y formatos registrados de tablaroca y panel de cemento. Página inicial, sin datos de ejemplo.</p>
+<nav aria-label="Francisco Cab"><a href="index.html">Inicio</a><a href="negocios.html" class="activo">Negocios</a><a href="casa.html">Casa</a></nav></header>
+
+<p class="label">Roles y firmas fijas</p>
+<div class="grid">
+<section class="card"><div class="role">Administrador</div><div class="person">Arq. Francisco Javier Cab Ruiz</div><p class="desc">Administrador contratado como externo para supervisar los trabajos. No es el residente.</p><p class="sign">Firma en formatos: <strong>ELABORA</strong></p></section>
+<section class="card"><div class="role">Residente por parte del hospital</div><div class="person">Ing. Griselda de Jesús Herrera Alonso</div><p class="desc">Residente de Hospitales Zumaya, a cargo de la tablaroca.</p><p class="sign">Firma en formatos: <strong>REVISA</strong></p></section>
+<section class="card"><div class="role">Cliente</div><div class="person">Cliente</div><p class="desc">Escribe su nombre y firma.</p><p class="sign">Firma en formatos: <strong>EN BLANCO</strong></p></section>
+</div>
+
+<p class="label">Formatos de obra registrados</p>
+<div class="grid">
+<section class="card"><span class="code">PS</span><div class="name">Proyección semanal</div><p class="desc">Gantt por nivel PB–4to, ejes 1–16 y A–F en la app registrada.</p></section>
+<section class="card"><span class="code">AS</span><div class="name">Resultado de proyección</div><p class="desc">Sí/No, responsable y causa cuando no se avanzó como se esperaba.</p></section>
+<section class="card"><span class="code">EM</span><div class="name">Especificación de materiales</div><p class="desc">Materiales por partida o frente.</p></section>
+<section class="card"><span class="code">HE</span><div class="name">Herramienta y equipo</div><p class="desc">Herramienta y equipo por partida.</p></section>
+<section class="card"><span class="code">REQ</span><div class="name">Requisición</div><p class="desc">Solicitud registrada en el sistema de formatos.</p></section>
+<section class="card"><span class="code">RF</span><div class="name">Fotos</div><p class="desc">Registro fotográfico de obra.</p></section>
+<section class="card"><span class="code">RT</span><div class="name">Recomendaciones</div><p class="desc">Recomendaciones de obra.</p></section>
+<section class="card"><span class="code">NT</span><div class="name">Notas</div><p class="desc">Notas de administración de obra.</p></section>
+<section class="card"><span class="code">RA</span><div class="name">Nómina</div><p class="desc">Bloqueada en la app registrada, hasta trabajarla.</p></section>
+</div>
+
+<p class="label">Obra registrada</p>
+<div class="note"><strong>Alcance registrado:</strong> muros de panel de yeso y panel de cemento.
+<ul>
+<li>Altura de muro por regla: 3.05 m, salvo N.L.B.L.</li>
+<li>Castillos K-1: se ignoran por ahora.</li>
+<li>Ejes por validar contra planos: PB provisional A–F y 1–14; la app registrada usa 1–16.</li>
+<li>No inventar geometría ni metrajes.</li>
+</ul>
+<p style="margin-top:.7rem">La app de formatos v3.0.1 está registrada como HTML único offline. Todavía no está enlazada en esta página; se enlaza cuando Alonso entregue el archivo.</p></div>
+
+<footer>Francisco <em>Cab</em></footer></div>
+<script type="application/json" id="gs-notas">{"version":"2026-12-19","ultimo_cambio":"Pagina inicial Administracion Hospital Zumaya: roles/firmas fijas, formatos PS AS EM HE REQ RF RT NT RA registrados, obra registrada, sin ejemplos","ordenes":["solo lo pedido","diseno aprobado no cambia","datos sagrados, sin ejemplos","roles fijos: Cab administrador firma Elabora, Griselda residente hospital firma Revisa, cliente en blanco","no inventar geometria ni metrajes"],"arquitectura":"Francisco Cab/Gama Sur azul, PWA manifest+SW network-first, pagina inicial sin captura ni datos","pendientes":["enlazar app formatos v3.0.1 cuando Alonso entregue archivo","validar ejes contra planos"],"riesgos":["sin login en repo publico: no publicar datos reales de obra aqui"]}</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}))}</script>
+</body></html>
