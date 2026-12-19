@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control oficina · Francisco Cab</title><meta name="theme-color" content="#1e3a5f">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#eef2f7;--card:#fff;--ink:#16233a;--soft:#5b6b82;--line:#d7e0ec;--blue:#2563eb;--navy:#1e3a5f;--pale:rgba(37,99,235,.1);--green:#15803d;--greenp:#dcfce7;--red:#b91c1c;--radius:16px}
+*{box-sizing:border-box;margin:0;padding:0}body{background:var(--paper);color:var(--ink);font-family:Inter,system-ui,sans-serif;line-height:1.45;min-height:100dvh}
+.wrap{max-width:760px;margin:0 auto;padding:0 1rem 2.5rem}header{padding:1.6rem 0 1rem}
+.back{display:inline-flex;font-size:.85rem;font-weight:700;color:var(--soft);text-decoration:none;margin-bottom:1rem}
+.kicker{font-size:.68rem;letter-spacing:.24em;text-transform:uppercase;color:var(--blue);font-weight:800}
+h1{font-family:'DM Serif Display',Georgia,serif;font-weight:600;font-size:clamp(2.2rem,9vw,3.4rem);line-height:1;margin-top:.4rem}h1 em{color:var(--navy)}
+.sub{color:var(--soft);margin-top:.5rem}.top{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1rem}
+button{font:inherit;cursor:pointer;border:0;border-radius:999px;padding:.75rem 1.1rem;font-weight:800}
+.mode{background:var(--navy);color:#fff}.mode.on{background:var(--blue)}
+.weeknav{background:#fff;color:var(--navy);border:1px solid var(--line)}
+.sync{font-size:.8rem;color:var(--soft);align-self:center}
+.hero{background:linear-gradient(135deg,var(--navy),var(--blue));color:#fff;border-radius:22px;padding:1.5rem;margin:1rem 0;box-shadow:0 12px 30px rgba(30,58,95,.22)}
+.hero .lab{font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;opacity:.85;font-weight:800}
+.hero .big{font-size:clamp(3rem,14vw,5rem);font-weight:800;line-height:1;margin:.35rem 0}
+.hero .when{font-size:1.05rem;font-weight:700;opacity:.95}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:1.2rem;margin:1rem 0}
+.card h2{font-family:'DM Serif Display',Georgia,serif;font-size:1.5rem;margin-bottom:.8rem}
+.days{display:grid;grid-template-columns:repeat(3,1fr);gap:.65rem}
+.day{border:2px solid var(--line);border-radius:14px;padding:.9rem .5rem;text-align:center;background:#fff;width:100%}
+.day .d{font-weight:800}.day .s{font-size:.82rem;margin-top:.25rem;font-weight:700}
+.day.yes{border-color:#86efac;background:var(--greenp)}.day.yes .s{color:var(--green)}
+.day.no{opacity:.62}.day.no .s{color:var(--red)}
+button.day:disabled{cursor:default;color:inherit}
+.rows{display:grid;gap:.55rem}.row{display:flex;justify-content:space-between;gap:1rem;padding:.7rem 0;border-bottom:1px solid var(--line);font-size:1.02rem}
+.row:last-child{border:0}.row b{white-space:nowrap}.row.total{font-size:1.2rem;font-weight:800;color:var(--navy)}
+.edit{display:none}.editing .edit{display:block}.editing .viewnote{display:none}
+label{font-size:.82rem;font-weight:800;color:var(--soft);display:block;margin:.8rem 0 .3rem}
+input{width:100%;font:inherit;font-size:1.05rem;padding:.8rem;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+.adv{display:grid;grid-template-columns:1fr 130px auto;gap:.5rem;margin-bottom:.5rem}.adv button{background:#fee2e2;color:var(--red);padding:.6rem .8rem}
+.add{background:var(--pale);color:var(--blue);margin-top:.5rem}
+.hint{font-size:.88rem;color:var(--soft);margin-top:.7rem}
+footer{text-align:center;color:var(--soft);font-family:'DM Serif Display',serif;font-style:italic;padding:1.5rem}
+@media(min-width:700px){.days{grid-template-columns:repeat(6,1fr)}.wrap{padding:0 1.5rem 3rem}}
+</style></head><body><div class="wrap" id="app">
+<header><a class="back" href="negocios.html">‹ Negocios</a>
+<div class="kicker">Francisco Cab · Negocios</div><h1>Control <em>oficina</em></h1>
+<p class="sub">Asistencia de Alonso y pago de la semana.</p>
+<div class="top"><button class="weeknav" id="prev">‹ Semana anterior</button><button class="weeknav" id="next">Semana siguiente ›</button><button class="mode" id="mode">✏️ Marcar · Alonso</button><span class="sync" id="sync">Guardado ✓</span></div>
+</header>
+
+<section class="hero"><div class="lab">A pagar el sábado</div><div class="big" id="saldo">$2,500</div><div class="when" id="semana"></div></section>
+
+<section class="card"><h2>Asistencia</h2><div class="days" id="days"></div>
+<p class="hint viewnote">Panel de consulta. Alonso marca su asistencia y adelantos.</p>
+<p class="hint edit">Toca cada día para marcar si llegaste o no.</p></section>
+
+<section class="card"><h2>Cuenta de la semana</h2><div class="rows" id="rows"></div>
+<div class="edit">
+<label for="rate">Paga por día ($)</label><input id="rate" type="number" min="0" step="1" inputmode="decimal">
+<label>Adelantos</label><div id="advs"></div>
+<button class="add" id="addAdv">+ Agregar adelanto</button>
+<p class="hint">Se guarda solo y se actualiza en todos los dispositivos.</p>
+</div></section>
+<footer>Francisco <em>Cab</em></footer></div>
+
+<script type="application/json" id="gs-notas">{"version":"1.0","ultimo_cambio":"2026-12-19 Control oficina: vista jefe solo lectura, Alonso marca asistencia y adelantos","ordenes":["tarjeta en Negocios junto a Gama Sur","semana lunes-sabado completa, 500/dia, 500 extra semana pasada, saldo sabado 2500","jefe solo ve panel"],"arquitectura":"HTML unico, localStorage + Firebase RTDB REST gamasur/controlOficina, poll 5s","riesgos":["sin login: quien tenga el link puede abrir modo Alonso"]}</script>
+<script>
+'use strict';
+const DB='https://launcher-gama-sur-default-rtdb.firebaseio.com/gamasur/controlOficina.json';
+const KEY='control_oficina_v1';
+const DIAS=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+let editing=false, saveTimer=null;
+function mondayOf(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());const n=(x.getDay()+6)%7;x.setDate(x.getDate()-n);return x}
+function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function parseISO(s){const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)}
+function seedWeek(start){return{start,rate:500,days:[true,true,true,true,true,true],advances:[{concept:'Extra semana pasada por falta de cambio',amount:500}]}}
+let state;
+try{state=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!state||!state.weeks){const s=iso(mondayOf(new Date(2026,11,19)));state={weeks:{[s]:seedWeek(s)},current:s,updatedAt:0}}
+let current=state.current||iso(mondayOf(new Date()));
+if(!state.weeks[current]){state.weeks[current]={start:current,rate:500,days:[false,false,false,false,false,false],advances:[]}}
+const $=id=>document.getElementById(id);
+const money=n=>'$'+Number(n||0).toLocaleString('es-MX',{maximumFractionDigits:2});
+function week(){return state.weeks[current]}
+function totals(){const w=week(),dias=w.days.filter(Boolean).length,total=dias*(+w.rate||0),adv=(w.advances||[]).reduce((s,a)=>s+(+a.amount||0),0);return{dias,total,adv,saldo:total-adv}}
+function fmtDate(d){return d.toLocaleDateString('es-MX',{day:'numeric',month:'short'})}
+function render(){
+ const w=week(),t=totals(),mon=parseISO(current),sat=new Date(mon);sat.setDate(sat.getDate()+5);
+ $('saldo').textContent=money(t.saldo);
+ $('semana').textContent='Semana del '+fmtDate(mon)+' al '+fmtDate(sat)+' · '+t.dias+' de 6 días';
+ const days=$('days');days.innerHTML='';
+ w.days.forEach((yes,i)=>{const b=document.createElement('button');b.className='day '+(yes?'yes':'no');b.disabled=!editing;
+  const d=new Date(mon);d.setDate(d.getDate()+i);
+  b.innerHTML='<div class="d">'+DIAS[i]+'</div><div>'+fmtDate(d)+'</div><div class="s">'+(yes?'✓ Asistió':'— No asistió')+'</div>';
+  b.onclick=()=>{w.days[i]=!w.days[i];changed()};days.appendChild(b)});
+ let rows='<div class="row"><span>'+t.dias+' días × '+money(w.rate)+'</span><b>'+money(t.total)+'</b></div>';
+ (w.advances||[]).forEach(a=>{rows+='<div class="row"><span>'+escapeHtml(a.concept||'Adelanto')+'</span><b>− '+money(a.amount)+'</b></div>'});
+ rows+='<div class="row total"><span>Saldo a pagar el sábado</span><b>'+money(t.saldo)+'</b></div>';
+ $('rows').innerHTML=rows;
+ if(document.activeElement!==$('rate'))$('rate').value=w.rate;
+ const advs=$('advs');advs.innerHTML='';
+ (w.advances||[]).forEach((a,i)=>{const div=document.createElement('div');div.className='adv';
+  const c=document.createElement('input');c.value=a.concept||'';c.placeholder='Concepto';c.oninput=()=>{a.concept=c.value;changed(false)};
+  const m=document.createElement('input');m.type='number';m.min='0';m.step='1';m.inputMode='decimal';m.value=a.amount;m.oninput=()=>{a.amount=+m.value||0;changed(false)};
+  const x=document.createElement('button');x.textContent='Quitar';x.onclick=()=>{w.advances.splice(i,1);changed()};
+  div.append(c,m,x);advs.appendChild(div)});
+ $('app').classList.toggle('editing',editing);
+ $('mode').textContent=editing?'👁️ Ver panel':'✏️ Marcar · Alonso';
+ $('mode').classList.toggle('on',editing);
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function changed(renderNow=true){state.current=current;state.updatedAt=Date.now();localStorage.setItem(KEY,JSON.stringify(state));if(renderNow)render();else{const t=totals();$('saldo').textContent=money(t.saldo)}
+ clearTimeout(saveTimer);saveTimer=setTimeout(push,700)}
+async function push(){try{$('sync').textContent='Guardando…';const r=await fetch(DB,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(state)});if(!r.ok)throw 0;$('sync').textContent='Guardado ✓ · sincronizado'}catch(e){$('sync').textContent='Sin conexión · guardado aquí'}}
+async function pull(){try{const r=await fetch(DB,{cache:'no-store'});if(!r.ok)return;const remote=await r.json();
+ if(remote&&remote.weeks&&(remote.updatedAt||0)>(state.updatedAt||0)){state=remote;if(!state.weeks[current])state.weeks[current]={start:current,rate:500,days:[false,false,false,false,false,false],advances:[]};localStorage.setItem(KEY,JSON.stringify(state));render()}
+ else if(!remote){push()}
+ $('sync').textContent='Guardado ✓ · sincronizado'}catch(e){$('sync').textContent='Sin conexión · guardado aquí'}}
+function moveWeek(n){const d=parseISO(current);d.setDate(d.getDate()+7*n);current=iso(d);
+ if(!state.weeks[current]){const prev=week();state.weeks[current]={start:current,rate:prev?prev.rate:500,days:[false,false,false,false,false,false],advances:[]}}
+ state.current=current;localStorage.setItem(KEY,JSON.stringify(state));render()}
+$('prev').onclick=()=>moveWeek(-1);$('next').onclick=()=>moveWeek(1);
+$('mode').onclick=()=>{editing=!editing;render()};
+$('rate').oninput=e=>{week().rate=+e.target.value||0;changed(false)};
+$('addAdv').onclick=()=>{week().advances.push({concept:'Adelanto',amount:0});changed()};
+render();pull();setInterval(pull,5000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
+</script></body></html>
