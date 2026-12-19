@@ -9,11 +9,11 @@
 <script type="application/json" id="gs-notas">
 {
  "app": "GAMA SUR · Formatos de obra · solo Hospital Zumaya (HTML único, sincroniza Firebase RTDB + IndexedDB offline)",
- "version": "3.1.0",
+ "version": "3.2.0",
  "ultimoCambio": {
   "fecha": "2026-12-19",
   "por": "Muse",
-  "que": "v3.1.0: sincronización en vivo multi-dispositivo (Firebase RTDB nodo gamasur/hospitalZumaya, merge por documento, IndexedDB offline, indicador En vivo); semana calculada desde lunes 21-sep-2026 (19-dic = semana 13), semilla semana 1 inconsistente se corrige; responsive cel/tablet/lap/HDMI.",
+  "que": "v3.2.0: semana bloqueada y calculada desde 21-sep-2026; links separados solo lectura (modo=ver) y residente (modo=residente) sin navegación Francisco Cab; residente agrega/edita formatos, no borra ni configura. v3.1.0: sincronización en vivo multi-dispositivo (Firebase RTDB nodo gamasur/hospitalZumaya, merge por documento, IndexedDB offline, indicador En vivo); semana calculada desde lunes 21-sep-2026 (19-dic = semana 13), semilla semana 1 inconsistente se corrige; responsive cel/tablet/lap/HDMI.",
   "anterior": "v3.0.1: base de datos nueva y botón para borrar datos de prueba. v3.0.0: Guardado automático al capturar (reemplaza el archivo de la semana); Cab = administrador y Griselda = residente del hospital; historial en dos vistas (por semana / por tipo) con buscador y filtro de semana; Especificación de materiales y nuevo formato Herramienta y equipo por partida o frente; pendientes de la semana anterior hacia la nueva proyección; tablero de cumplimiento; vista previa del PDF."
  },
  "ordenes": [
@@ -37,7 +37,7 @@
   "Hacer solo lo pedido. No agregar pantallas, formatos ni funciones no solicitadas.",
   "Antes de entregar: abrir en Chromium sin errores de consola; crear PS, AS, REQ, guardar, recargar y confirmar que persisten; descargar un PDF y revisarlo una vez.",
   "Responder al usuario corto y directo; separar hechos, supuestos y recomendaciones.",
-  "Semana obra: inicio lunes 2026-09-21 = semana 1 lun-sáb; semanaCalculada() manda en semilla/corrección. Cambio manual marca semanaManual para el merge."
+  "Semana obra: inicio lunes 2026-09-21 = semana 1 lun-sáb; semanaCalculada() manda en semilla/corrección. Semana bloqueada: sin campo editable ni abrir siguiente semana; cambia sola el lunes."
  ],
  "arquitectura": [
   "Datos: obras/{id}, registros/{id} (índice liviano: tipo, folio, semana, inicio, fecha, resumen), contenido/{id} (datos completos), firmas/{id}, fotos/{id}. Local: IndexedDB 'gamasur-formatos'.",
@@ -58,6 +58,7 @@
   "Fotos se guardan como base64 comprimido en el equipo: muchas fotos llenan el espacio y engordan el respaldo."
  ],
  "historial": [
+  "2026-12-19 v3.2.0 · Semana bloqueada automática; vista obra/hospital solo lectura y link residente sin borrar/configurar, sync en vivo.",
   "2026-12-19 v3.1.0 · Sync en vivo multi-dispositivo Firebase+IndexedDB, semana desde 21-sep-2026 (semana 13 el 19-dic), responsive cel/tablet/lap/HDMI.",
   "2026-12-17 v3.0.1 · Base de datos nueva (gamasur-hz-v3) para no mezclar datos de versiones anteriores que compartían el almacenamiento del navegador; versión visible en el encabezado; botón Borrar todos los datos en Ajustes.",
   "2026-12-16 v3.0.0 · Autoguardado; roles Cab administrador y Griselda residente; historial por semana y por tipo con buscador; partidas en EM; nuevo formato HE; pendientes, tablero de cumplimiento y vista previa PDF.",
@@ -244,12 +245,15 @@ iframe.pvw{width:100%;height:58vh;border:1px solid var(--line);border-radius:10p
 @media(min-width:1100px){main{max-width:1280px}.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(min-width:1600px){body{font-size:18px}main{max-width:1500px}h1{font-size:42px}.tile{min-height:128px}}
 img,iframe{max-width:100%}
+body.modo-ver #btnObra,body.modo-residente #btnObra{display:none!important}
+body.modo-ver [data-a="elim"],body.modo-ver [data-a="eliminar"],body.modo-ver [data-a="guardar"],body.modo-ver [data-a="respaldo"],body.modo-ver [data-a="borrarTodo"],body.modo-ver [data-a="duplicar"],body.modo-residente [data-a="elim"],body.modo-residente [data-a="eliminar"],body.modo-residente [data-a="respaldo"],body.modo-residente [data-a="borrarTodo"],body.modo-residente [data-a="duplicar"],body.modo-residente [data-a="delLi"],body.modo-residente [data-a="borrarFirma"],body.modo-residente [data-op="del"]{display:none!important}
+.semlock{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.semlock b{font-size:22px}.semlock .lock{font-size:13px;font-weight:700}
 </style>
 </head>
 <body>
 <header class="top">
   <img alt="GAMA SUR">
-  <div class="marca"><b>GAMA SUR</b><span>Hospital Zumaya · formatos de obra · v3.1.0</span></div>
+  <div class="marca"><b>GAMA SUR</b><span>Hospital Zumaya · formatos de obra · v3.2.0</span></div>
   <span class="chip sync" id="syncEstado" role="status">Sincronizando…</span>
   <button class="chip modo" id="btnModo" type="button">Noche</button>
   <button class="chip" id="btnObra" type="button">Obras</button>
@@ -680,6 +684,7 @@ const i=document.querySelector('.top img');if(i)i.src=R.img.logo;}catch(e){}})()
 (() => {
   const store = new Map(), meta = new Map(), subs = new Set();
   const REMOTO = 'https://launcher-gama-sur-default-rtdb.firebaseio.com/gamasur/hospitalZumaya/docs';
+  const MODO_ACCESO = new URLSearchParams(location.search).get('modo'); const SOLO_VER = MODO_ACCESO === 'ver'; window.GS_MODO_ACCESO = MODO_ACCESO || 'admin';
   let idb = null, enVivo = false, sincronizando = false;
   const enc = k => btoa(unescape(encodeURIComponent(k))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const dec = k => { try { return decodeURIComponent(escape(atob(k.replace(/-/g, '+').replace(/_/g, '/')))); } catch (e) { return null; } };
@@ -706,6 +711,7 @@ const i=document.querySelector('.top img');if(i)i.src=R.img.logo;}catch(e){}})()
   const pend = () => { try { return JSON.parse(localStorage.getItem('gs-hz-pend') || '{}'); } catch (e) { return {}; } };
   const guardarPend = o => { try { localStorage.setItem('gs-hz-pend', JSON.stringify(o)); } catch (e) { } };
   async function subir(k, w) {
+    if (SOLO_VER) { enVivo = true; estado('● En vivo · solo lectura'); return false; }
     w = w || envoltura(k);
     try {
       const r = await fetch(REMOTO + '/' + enc(k) + '.json', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(w) });
@@ -715,6 +721,7 @@ const i=document.querySelector('.top img');if(i)i.src=R.img.logo;}catch(e){}})()
     } catch (e) { const o = pend(); o[k] = w; guardarPend(o); enVivo = false; estado('○ Sin conexión · guardado en este equipo'); return false; }
   }
   async function subirVarios(ks) {
+    if (SOLO_VER) { enVivo = true; estado('● En vivo · solo lectura'); return false; }
     for (let i = 0; i < ks.length;) {
       const lote = {}; let bytes = 0;
       while (i < ks.length && bytes < 700000) { const w = envoltura(ks[i]); lote[enc(ks[i])] = w; bytes += JSON.stringify(w).length; i++; }
@@ -729,19 +736,14 @@ const i=document.querySelector('.top img');if(i)i.src=R.img.logo;}catch(e){}})()
   function ganaRemoto(k, w) {
     if (!w || typeof w !== 'object' || !('v' in w)) return false;
     const hayLocal = store.has(k), lv = store.get(k), lt = hayLocal ? tDe(k, lv) : (meta.get(k) || 0), rt = w.t || (w.v && (w.v.actualizado || w.v.creado)) || 0;
-    if (k.startsWith('obras/') && hayLocal && w.v) {
-      const lm = lv.semanaManual || 0, rm = w.v.semanaManual || 0;
-      if (lm && lm > rt) return 'subir';
-      if (rm && rm > lt) return true;
-      if ((w.v.semana || 0) !== (lv.semana || 0)) return (w.v.semana || 0) > (lv.semana || 0) ? true : 'subir';
-    }
+    if (k.startsWith('obras/') && hayLocal && w.v && SOLO_VER) return true;
     if (rt > lt) return true;
     if (rt < lt) return 'subir';
     return hayLocal && JSON.stringify(lv) !== JSON.stringify(w.v) ? 'subir' : false;
   }
   async function aplicarRemoto(k, w) {
     const g = ganaRemoto(k, w);
-    if (g === 'subir') { await subir(k); return; }
+    if (g === 'subir') { if (!SOLO_VER) await subir(k); return; }
     if (!g) return;
     if (w.del || w.v == null) { store.delete(k); meta.set(k, w.t || Date.now()); await tx('readwrite', s => s.delete(k)); }
     else { store.set(k, w.v); meta.set(k, w.t || tDe(k, w.v)); await tx('readwrite', s => s.put(w.v, k)); }
@@ -760,10 +762,9 @@ const i=document.querySelector('.top img');if(i)i.src=R.img.logo;}catch(e){}})()
         if (g === 'subir') subirKs.push(k);
         else if (g) await aplicarRemoto(k, w);
       }
-      for (const k of store.keys()) if (!(enc(k) in remoto)) subirKs.push(k);
-      const o = pend(); for (const k of Object.keys(o)) if (!subirKs.includes(k)) subirKs.push(k);
+      if (!SOLO_VER) { for (const k of store.keys()) if (!(enc(k) in remoto)) subirKs.push(k); const o = pend(); for (const k of Object.keys(o)) if (!subirKs.includes(k)) subirKs.push(k); }
       if (subirKs.length) await subirVarios([...new Set(subirKs)]);
-      else { enVivo = true; estado('● En vivo · guardado ✓'); }
+      else { enVivo = true; estado(SOLO_VER ? '● En vivo · solo lectura' : '● En vivo · guardado ✓'); }
     } catch (e) { enVivo = false; estado('○ Sin conexión · guardado en este equipo'); }
     sincronizando = false;
   }
@@ -773,7 +774,7 @@ const i=document.querySelector('.top img');if(i)i.src=R.img.logo;}catch(e){}})()
       const manejar = e => {
         let d; try { d = JSON.parse(e.data); } catch (x) { return; }
         if (!d) return;
-        enVivo = true; estado('● En vivo · guardado ✓');
+        enVivo = true; estado(SOLO_VER ? '● En vivo · solo lectura' : '● En vivo · guardado ✓');
         if (d.path === '/') { const o = d.data || {}; for (const [ek, w] of Object.entries(o)) { const k = dec(ek); if (k) aplicarRemoto(k, w); } }
         else if (d.path && d.path.startsWith('/')) {
           const partes = d.path.slice(1).split('/');
@@ -791,6 +792,7 @@ const i=document.querySelector('.top img');if(i)i.src=R.img.logo;}catch(e){}})()
   document.addEventListener('visibilitychange', () => { if (!document.hidden) bajarTodo(); });
   const snap = p => { const v = store.get(p); return { id: p.split('/').pop(), exists: !!v, data: () => v && JSON.parse(JSON.stringify(v)), metadata: { fromCache: false, hasPendingWrites: false } }; };
   async function escribir(p, v) {
+    if (SOLO_VER) return;
     await listo;
     if (v == null) { store.delete(p); meta.set(p, Date.now()); await tx('readwrite', s => s.delete(p)); }
     else { store.set(p, v); meta.set(p, Date.now()); await tx('readwrite', s => s.put(v, p)); }
@@ -832,7 +834,7 @@ const i=document.querySelector('.top img');if(i)i.src=R.img.logo;}catch(e){}})()
   window.claude = { use: async n => ({ db, user, downloads })[n] || null };
 
   window.GS_LOCAL = {
-    borrarTodo: async () => { await listo; const ks = [...store.keys()]; store.clear(); for (const k of ks) meta.set(k, Date.now()); await tx('readwrite', s => { s.clear(); s.put(Object.fromEntries(meta), '__meta'); }); avisar(); subirVarios(ks); },
+    borrarTodo: async () => { if (SOLO_VER) return; await listo; const ks = [...store.keys()]; store.clear(); for (const k of ks) meta.set(k, Date.now()); await tx('readwrite', s => { s.clear(); s.put(Object.fromEntries(meta), '__meta'); }); avisar(); subirVarios(ks); },
     sinIDB: () => !idb,
     resumen: () => { let fotos = 0, regs = 0; for (const k of store.keys()) { if (k.startsWith('fotos/')) fotos++; if (k.startsWith('registros/')) regs++; } return { fotos, regs }; },
     exportar: async () => {
@@ -842,6 +844,7 @@ const i=document.querySelector('.top img');if(i)i.src=R.img.logo;}catch(e){}})()
       bajar(`Respaldo GAMA SUR ${f}.json`, new Blob([JSON.stringify(datos)], { type: 'application/json' }));
     },
     importar: async file => {
+      if (SOLO_VER) throw new Error('solo lectura');
       await listo;
       const j = JSON.parse(await file.text());
       if (j.app !== 'gamasur-formatos' || !j.docs) throw new Error('archivo');
@@ -1437,7 +1440,8 @@ const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const clon = o => JSON.parse(JSON.stringify(o ?? null));
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } } };
 
-const S = { db: null, user: null, dl: null, uid: null, puede: true, obras: [], regs: [], obraId: ls.get('gs-obra'), vista: 'inicio', filtro: '', busca: '', nombres: {}, cargado: { obras: false, regs: false }, error: '', abiertas: new Map(), sembrada: false, listas: {}, vistaH: 'sem', filtroSem: '', proySig: [0, 5, 6].includes(new Date().getDay()) };
+const MODO_ACCESO = window.GS_MODO_ACCESO || 'admin'; const ES_VER = MODO_ACCESO === 'ver', ES_RESIDENTE = MODO_ACCESO === 'residente', ES_ADMIN = !ES_VER && !ES_RESIDENTE;
+const S = { db: null, user: null, dl: null, uid: null, modo: MODO_ACCESO, puede: !ES_VER, obras: [], regs: [], obraId: ls.get('gs-obra'), vista: 'inicio', filtro: '', busca: '', nombres: {}, cargado: { obras: false, regs: false }, error: '', abiertas: new Map(), sembrada: false, listas: {}, vistaH: 'sem', filtroSem: '', proySig: [0, 5, 6].includes(new Date().getDay()) };
 let ed = null; // editor actual
 const RP = { desde: '', hasta: '', tipos: new Set(), excluir: new Set(), notas: '', generando: false, semana: undefined };
 function modo(m) { m = m || ls.get('gs-modo') || 'dia'; document.documentElement.dataset.modo = m; ls.set('gs-modo', m); const b = $('#btnModo'); if (b) { b.textContent = m === 'dia' ? 'Noche' : 'Día'; b.setAttribute('aria-label', m === 'dia' ? 'Cambiar a modo noche' : 'Cambiar a modo día'); } }
@@ -1474,8 +1478,8 @@ const zonaFull = r => [r.nivel, r.area || zonaTxt(r)].filter(Boolean).join(' · 
 const FIJA_CAB = new Set(['obra', 'partida', 'baseCalculo', 'lugarEntrega', 'residente', 'elaboro', 'especifica']);
 const cabFija = o => o ? { obra: [o.nombre, o.ubicacion].filter(Boolean).join(' · '), partida: o.partida, baseCalculo: o.baseCalculo, lugarEntrega: o.lugarEntrega, residente: o.residente, elaboro: o.administrador, especifica: o.administrador } : {};
 const fijarFirmas = (f, fi) => { f.firmas.forEach(([k, , , q]) => { if (q === 'fijo') fi[k] = { ...(fi[k] || {}), nombre: window.GS_FIJOS[k] || '' }; }); return fi; };
-const iniDe = (o, sem) => { const d = C.parse(o.inicio || C.lunes()) || new Date(); d.setDate(d.getDate() + 7 * (sem - (o.semana || 1))); return C.iso(d); };
-const semTarjeta = c => { const o = obra(), s = o?.semana || 1; return c === 'PS' && S.proySig ? s + 1 : s; };
+const iniDe = (o, sem) => lunesDeSemana(sem || semanaCalculada());
+const semTarjeta = c => { const s = semanaCalculada(); return c === 'PS' && S.proySig ? s + 1 : s; };
 const regTarjeta = (c, sem) => { const o = obra(); return S.regs.filter(r => r.obraId === o?.id && r.tipo === c && r.semana === sem).sort((a, b) => (b.actualizado || 0) - (a.actualizado || 0))[0]; };
 const UNID = ['pza', 'ML', 'M2', 'kg', 'caja', 'bolsa', 'cubeta', 'rollo', 'cartucho', 'millar', 'lote'];
 const CRIT = {
@@ -1616,25 +1620,22 @@ const confirmar = (t, msg, si = 'Sí, continuar') => dialogo(t, `<p>${esc(msg)}<
 
 /* ---------- Conexión a datos compartidos ---------- */
 async function iniciar() {
+  document.body.classList.toggle('modo-ver', ES_VER); document.body.classList.toggle('modo-residente', ES_RESIDENTE); document.title = ES_VER ? 'Hospital Zumaya · Solo lectura' : ES_RESIDENTE ? 'Hospital Zumaya · Residente' : document.title; const marcaSub = document.querySelector('.marca span'); if (marcaSub) marcaSub.textContent = ES_VER ? 'Hospital Zumaya · solo lectura · v3.2.0' : ES_RESIDENTE ? 'Hospital Zumaya · residente · v3.2.0' : marcaSub.textContent;
   render();
   const t = setTimeout(() => { if (!S.cargado.obras) { S.error = 'No se pudo conectar con los datos todavía. Revisa tu conexión; la app sigue intentando.'; render(); } }, 10000);
   try { [S.db, S.user, S.dl] = await Promise.all([window.claude?.use('db'), window.claude?.use('user'), window.claude?.use('downloads')]); } catch (e) { }
   if (!S.db) { clearTimeout(t); S.error = 'Para usar la app inicia sesión en Claude y abre el enlace que te compartieron.'; S.cargado.obras = S.cargado.regs = true; render(); return; }
   if (S.user) {
     try { S.uid = await S.user.id(); } catch (e) { }
-    try { const p = await S.user.can('data.write'); if (p === false) S.puede = false; } catch (e) { }
+    try { const p = await S.user.can('data.write'); if (p === false && ES_ADMIN) S.puede = false; } catch (e) { }
   }
   S.db.doc('contenido/_listas').onSnapshot(d => { S.listas = d.exists ? d.data() : {}; });
   S.db.collection('obras').onSnapshot(snap => {
     clearTimeout(t); S.error = '';
     S.obras = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
     S.cargado.obras = true;
-    if (!MULTI_OBRA && snap.empty && !S.sembrada && S.puede) { S.sembrada = true; S.db.doc('obras/' + OBRA_BASE.id).get().then(d => { if (!d.exists) { const { id, ...v } = OBRA_BASE; const sem = semanaCalculada(); return S.db.doc('obras/' + id).set({ ...v, semana: sem, inicio: lunesDeSemana(sem), actualizado: Date.now(), por: S.uid || '' }); } }).catch(() => { }); }
-    { const ob = S.obras.find(x => x.id === OBRA_BASE.id); if (ob && S.puede && !S.fijando) { const { id, ...base } = OBRA_BASE; if (Object.keys(base).some(k => ob[k] !== base[k])) { S.fijando = true; S.db.doc('obras/' + id).update({ ...base, actualizado: Date.now() }).finally(() => { S.fijando = false; }); } } }
-    { const ob = S.obras.find(x => x.id === OBRA_BASE.id), sem = semanaCalculada();
-      if (ob && S.puede && !S.fijando && (ob.semana || 0) < sem && ob.inicio !== lunesDeSemana(ob.semana || 1) && !ob.semanaManual) {
-        S.fijando = true; S.db.doc('obras/' + ob.id).update({ semana: sem, inicio: lunesDeSemana(sem), actualizado: Date.now() }).finally(() => { S.fijando = false; });
-      } }
+    if (!MULTI_OBRA && snap.empty && !S.sembrada && ES_ADMIN) { S.sembrada = true; S.db.doc('obras/' + OBRA_BASE.id).get().then(d => { if (!d.exists) { const { id, ...v } = OBRA_BASE; const sem = semanaCalculada(); return S.db.doc('obras/' + id).set({ ...v, semana: sem, inicio: lunesDeSemana(sem), actualizado: Date.now(), por: S.uid || '' }); } }).catch(() => { }); }
+    { const ob = S.obras.find(x => x.id === OBRA_BASE.id); if (ob && ES_ADMIN && !S.fijando) { const { id, ...base } = OBRA_BASE; const sem = semanaCalculada(), ini = lunesDeSemana(sem); if (Object.keys(base).some(k => ob[k] !== base[k]) || ob.semana !== sem || ob.inicio !== ini || ob.semanaManual) { S.fijando = true; S.db.doc('obras/' + id).update({ ...base, semana: sem, inicio: ini, semanaManual: 0, actualizado: Date.now() }).finally(() => { S.fijando = false; }); } } }
     if (!S.obras.find(o => o.id === S.obraId)) S.obraId = S.obras[0]?.id || null;
     if (S.vista !== 'editor') render(); else pintarChip();
   }, e => { clearTimeout(t); S.error = 'No se pudieron leer las obras (' + e.code + ').'; render(); });
@@ -1650,14 +1651,14 @@ async function nombres(ids) {
 }
 const quien = id => id === S.uid ? 'ti' : (S.nombres[id] || 'otro usuario');
 const obra = () => S.obras.find(o => o.id === S.obraId);
-function pintarChip() { const o = obra(); $('#btnObra').textContent = MULTI_OBRA ? (o ? o.nombre : 'Obras') : 'Ajustes'; }
-$('#btnObra').onclick = async () => { if (ed && !(await salirEditor())) return; S.vista = 'obras'; render(); };
+function pintarChip() { const o = obra(); const b = $('#btnObra'); b.hidden = !ES_ADMIN; b.textContent = MULTI_OBRA ? (o ? o.nombre : 'Obras') : 'Ajustes'; }
+$('#btnObra').onclick = async () => { if (!ES_ADMIN) return; if (ed && !(await salirEditor())) return; S.vista = 'obras'; render(); };
 
 /* ---------- Vistas ---------- */
 function render() {
   pintarChip();
   barra.hidden = true;
-  if (S.vista === 'obras') return vistaObras();
+  if (S.vista === 'obras' && ES_ADMIN) return vistaObras(); if (S.vista === 'obras') S.vista = 'inicio';
   if (S.vista === 'editor' && ed) return vistaEditor();
   if (S.vista === 'reporte') return vistaReporte();
   vistaInicio();
@@ -1667,8 +1668,8 @@ function avisos() {
   let h = '';
   if (S.error) h += `<div class="aviso err">${esc(S.error)}</div>`;
   if (S.vista === 'inicio' && S.cargado.obras && window.GS_LOCAL?.sinIDB()) h += '<div class="aviso err">Este navegador no permite guardar datos al abrir el archivo así: lo que captures se perderá al cerrar. Ábrelo con Chrome o Edge.</div>';
-  if (S.vista === 'inicio' && S.regs.length) { const ult = Number(ls.get('gs-resp') || 0), dd = Math.floor((Date.now() - ult) / 864e5); if (!ult || dd >= 7) h += `<div class="aviso">${ult ? `Hace ${dd} días sin respaldo.` : 'Todavía no has descargado un respaldo.'} Los datos se sincronizan entre dispositivos; el respaldo sigue siendo tu copia segura. <button class="btn s" data-a="respaldo" style="margin-left:6px">Descargar respaldo</button></div>`; }
-  if (!S.puede) h += `<div class="aviso">Puedes ver y descargar los formatos, pero no guardar cambios. Pide al dueño de la app que te comparta como Editor.</div>`;
+  if (ES_ADMIN && S.vista === 'inicio' && S.regs.length) { const ult = Number(ls.get('gs-resp') || 0), dd = Math.floor((Date.now() - ult) / 864e5); if (!ult || dd >= 7) h += `<div class="aviso">${ult ? `Hace ${dd} días sin respaldo.` : 'Todavía no has descargado un respaldo.'} Los datos se sincronizan entre dispositivos; el respaldo sigue siendo tu copia segura. <button class="btn s" data-a="respaldo" style="margin-left:6px">Descargar respaldo</button></div>`; }
+  if (ES_VER) h += `<div class="aviso"><b>Solo lectura.</b> Puedes ver y descargar PDF; no se puede modificar nada desde este enlace.</div>`; else if (ES_RESIDENTE) h += `<div class="aviso"><b>Modo residente.</b> Puedes agregar y capturar formatos; no puedes borrar datos ni cambiar semana o configuración.</div>`; else if (!S.puede) h += `<div class="aviso">Puedes ver y descargar los formatos, pero no guardar cambios.</div>`;
   return h;
 }
 
@@ -1677,7 +1678,7 @@ function filaHist(r) {
   return `<li>
       <span class="cod">${esc(r.tipo)}</span>
       <div><div class="t">${esc(r.folio)} · ${esc(f?.nombre || '')}${r.partida ? ' · ' + esc(r.partida) : ''}</div><div class="m">${esc(C.corta(r.fecha))}${r.resumen ? ' · ' + esc(r.resumen) : ''}</div><div class="m">Guardó ${esc(quien(r.por))} · firmas ${r.nFirmas || 0} de ${f?.firmas.length || 0}${r.nFotos ? ' · ' + r.nFotos + ' fotos' : ''}</div></div>
-      <div class="acc"><button class="btn s" data-a="pdf" data-id="${esc(r.id)}">PDF</button><button class="btn s p" data-a="abrir" data-id="${esc(r.id)}">Abrir</button><button class="btn s x" data-a="elim" data-id="${esc(r.id)}" aria-label="Eliminar archivo" ${S.puede ? '' : 'disabled'}>✕</button></div></li>`;
+      <div class="acc"><button class="btn s" data-a="pdf" data-id="${esc(r.id)}">PDF</button><button class="btn s p" data-a="abrir" data-id="${esc(r.id)}">Abrir</button>${ES_ADMIN ? `<button class="btn s x" data-a="elim" data-id="${esc(r.id)}" aria-label="Eliminar archivo">✕</button>` : ''}</div></li>`;
 }
 
 function vistaInicio() {
@@ -1685,7 +1686,7 @@ function vistaInicio() {
   const o = obra();
   if (!o && !MULTI_OBRA && S.puede) { app.innerHTML = avisos() + '<div class="cargando">Preparando la obra…</div>'; return; }
   if (!o) { app.innerHTML = avisos() + '<h1>Formatos de obra</h1><div class="card vacio"><p>No hay obra registrada.</p></div>'; return; }
-  const sem = o.semana || 1, ini = o.inicio || C.lunes();
+  const sem = semanaCalculada(), ini = lunesDeSemana(sem);
   const regsObra = S.regs.filter(r => r.obraId === o.id);
   const cuenta = c => regsObra.filter(r => r.tipo === c && r.semana === sem).length;
   const q = S.busca.trim().toLowerCase();
@@ -1726,13 +1727,12 @@ function vistaInicio() {
       <div><h1>${esc(o.nombre)}</h1><div class="sub" style="margin:0">${esc([o.ubicacion, o.cliente].filter(Boolean).join(' · ')) || 'Sin ubicación'}</div>
       <dl><div><dt>Partida</dt><dd>${esc(o.partida || '—')}</dd></div><div><dt>Base de cálculo</dt><dd>${esc(o.baseCalculo || '—')}</dd></div><div><dt>Administrador</dt><dd>${esc(o.administrador || '—')}</dd></div><div><dt>Residente (hospital)</dt><dd>${esc(o.residente || '—')}</dd></div></dl></div>
     </div>
-    <div class="card semw"><div class="swt"><b>Semana de trabajo</b><small>${esc(C.periodo('', ini))}. Todo formato nuevo nace en esta semana.</small></div>
-      <div class="swc"><label class="f"><span>No.</span><input id="swN" type="number" inputmode="numeric" min="1" value="${sem}" ${S.puede ? '' : 'disabled'}></label><label class="f"><span>Lunes</span><input id="swI" type="date" value="${esc(ini)}" ${S.puede ? '' : 'disabled'}></label><button class="btn p" data-a="sigSemana" ${S.puede ? '' : 'disabled'}>Abrir siguiente semana</button></div></div>
+    <div class="card semw"><div class="swt"><b>Semana de trabajo</b><small>${esc(C.periodo('', ini))}. Todo formato nuevo nace en esta semana.</small></div><div class="semlock"><b>Semana ${sem}</b><span class="lock">🔒 Bloqueada</span><small>Calculada desde el 21-sep-2026 · cambia sola el lunes</small></div></div>
     <button class="card rep" data-a="reporte"><span><b>Generar reporte PDF</b><small>Junta en un solo PDF los formatos de una semana, con portada e índice.</small></span><span class="btn p">Reporte</span></button>
     <h2>Tarjetas</h2>
     ${hoy}${tablero}
     <div class="card"><b>La proyección es para:</b><div class="filtros" style="margin:8px 0 6px"><button data-a="proySem" data-v="act" aria-pressed="${!S.proySig}">Semana ${sem} · actual</button><button data-a="proySem" data-v="sig" aria-pressed="${S.proySig}">Semana ${sem + 1} · siguiente</button></div><p class="sub" style="font-size:13px;margin:0">La proyección se hace el viernes o sábado para la semana que sigue. El resultado se hace el viernes o sábado de la semana en curso. Cada tarjeta guarda un solo archivo por semana: al guardar, reemplaza el anterior.</p></div>
-    <div class="tiles">${FMT.lista.map(f => { if (f.bloqueado) return `<button class="tile bloq" disabled aria-disabled="true"><span class="cod">${f.code}</span><b>${esc(f.nombre)}</b><small>Bloqueada · en desarrollo</small></button>`; const ts = semTarjeta(f.code), ex = regTarjeta(f.code, ts), nP = f.partidas ? regsObra.filter(r => r.tipo === f.code && r.semana === ts).length : 0; return `<button class="tile" data-a="abrirTarjeta" data-c="${f.code}" ${S.puede ? '' : 'disabled'}><span class="cod">${f.code}</span><b>${esc(f.nombre)}</b><small>${f.partidas ? (nP ? nP + ' partida' + (nP === 1 ? '' : 's') + ' guardada' + (nP === 1 ? '' : 's') : 'Sin partidas') + ' · semana ' + ts : ex ? 'Guardado · semana ' + ts : 'Sin guardar · semana ' + ts}</small></button>`; }).join('')}</div>
+    <div class="tiles">${FMT.lista.map(f => { if (f.bloqueado) return `<button class="tile bloq" disabled aria-disabled="true"><span class="cod">${f.code}</span><b>${esc(f.nombre)}</b><small>Bloqueada · en desarrollo</small></button>`; const ts = semTarjeta(f.code), ex = regTarjeta(f.code, ts), nP = f.partidas ? regsObra.filter(r => r.tipo === f.code && r.semana === ts).length : 0; return `<button class="tile" data-a="abrirTarjeta" data-c="${f.code}" ${ES_VER && !(ex || nP) ? 'disabled' : ''}><span class="cod">${f.code}</span><b>${esc(f.nombre)}</b><small>${ES_VER ? ((ex || nP) ? 'Ver · semana ' + ts : 'Sin guardar · semana ' + ts) : f.partidas ? (nP ? nP + ' partida' + (nP === 1 ? '' : 's') + ' guardada' + (nP === 1 ? '' : 's') : 'Sin partidas') + ' · semana ' + ts : ex ? 'Guardado · semana ' + ts : 'Sin guardar · semana ' + ts}}</small></button>`; }).join('')}</div>
     <h2>Historial</h2>
     <div class="filtros" style="margin-bottom:10px"><button data-a="vistaH" data-v="sem" aria-pressed="${S.vistaH !== 'tipo'}">Por semana</button><button data-a="vistaH" data-v="tipo" aria-pressed="${S.vistaH === 'tipo'}">Por tipo</button></div>
     <div class="busca"><input id="busca" type="search" placeholder="Buscar por folio, partida, fecha o contenido" value="${esc(S.busca)}" aria-label="Buscar"></div>
@@ -1742,21 +1742,14 @@ function vistaInicio() {
   const b = $('#busca'); if (b) b.oninput = () => { S.busca = b.value; const pos = b.selectionStart; vistaInicio(); const nb = $('#busca'); nb.focus(); nb.setSelectionRange(pos, pos); };
 }
 
-async function cambiarSemana(sig) {
-  const o = obra(); if (!o || !S.puede) return;
-  let n = Number($('#swN')?.value) || o.semana || 1, ini = $('#swI')?.value || o.inicio || C.lunes();
-  if (sig) { n += 1; const d = C.parse(ini) || new Date(); d.setDate(d.getDate() + 7); ini = C.iso(d); }
-  ini = C.lunes(C.parse(ini) || new Date());
-  try { await S.db.doc('obras/' + o.id).update({ semana: n, inicio: ini, semanaManual: Date.now(), actualizado: Date.now(), por: S.uid || '' }); if (sig) toast(`Semana ${n} abierta. Los formatos nuevos nacen en esta semana.`); }
-  catch (e) { toast('No se pudo cambiar la semana.'); }
-}
+async function cambiarSemana() { toast('Semana bloqueada: se calcula sola desde el 21-sep-2026.'); }
 
 function vistaReporte() {
   const o = obra(); if (!o) { S.vista = 'inicio'; return render(); }
-  if (RP.semana === undefined) RP.semana = o.semana || 1;
+  if (RP.semana === undefined) RP.semana = semanaCalculada();
   if (!RP.desde) { RP.desde = C.lunes(); const h = C.parse(RP.desde); h.setDate(h.getDate() + 6); RP.hasta = C.iso(h); }
   if (!RP.tipos.size) act().forEach(f => RP.tipos.add(f.code));
-  const semanas = [...new Set(S.regs.filter(r => r.obraId === o.id && r.semana != null).map(r => r.semana).concat([o.semana || 1]))].sort((a, b) => b - a);
+  const semanas = [...new Set(S.regs.filter(r => r.obraId === o.id && r.semana != null).map(r => r.semana).concat([semanaCalculada()]))].sort((a, b) => b - a);
   const porSem = RP.semana != null;
   const lista = S.regs.filter(r => r.obraId === o.id && RP.tipos.has(r.tipo) && (porSem ? r.semana === RP.semana : ((r.fecha || '') >= RP.desde && (r.fecha || '') <= RP.hasta)))
     .sort((a, b) => FMT.lista.findIndex(f => f.code === a.tipo) - FMT.lista.findIndex(f => f.code === b.tipo) || (a.fecha || '').localeCompare(b.fecha || '') || (a.consecutivo || 0) - (b.consecutivo || 0));
@@ -1764,7 +1757,7 @@ function vistaReporte() {
   app.innerHTML = avisos() + `
     <div class="edtop"><button class="btn ico" data-a="inicio" aria-label="Volver">←</button><div class="nm"><b>Reporte PDF</b><small>${esc(o.nombre)}</small></div></div>
     <section class="card"><h2>Periodo</h2>
-      <label class="f"><span>Carpeta de semana</span><select id="rpSem"><option value="">Por rango de fechas…</option>${semanas.map(n => `<option value="${n}" ${RP.semana === n ? 'selected' : ''}>Semana ${n}${n === (o.semana || 1) ? ' (actual)' : ''}</option>`).join('')}</select></label>
+      <label class="f"><span>Carpeta de semana</span><select id="rpSem"><option value="">Por rango de fechas…</option>${semanas.map(n => `<option value="${n}" ${RP.semana === n ? 'selected' : ''}>Semana ${n}${n === semanaCalculada() ? ' (actual)' : ''}</option>`).join('')}</select></label>
       ${porSem ? '' : `<div class="add" style="margin-bottom:12px"><button class="btn s" data-a="rpRango" data-r="semana">Esta semana</button><button class="btn s" data-a="rpRango" data-r="pasada">Semana pasada</button><button class="btn s" data-a="rpRango" data-r="mes">Este mes</button></div>
       <div class="g2"><label class="f"><span>Desde</span><input type="date" id="rpDesde" value="${esc(RP.desde)}"></label><label class="f"><span>Hasta</span><input type="date" id="rpHasta" value="${esc(RP.hasta)}"></label></div>`}</section>
     <section class="card"><h2>Formatos a incluir</h2><div class="checks">${act().map(f => `<label><input type="checkbox" data-rptipo="${f.code}" ${RP.tipos.has(f.code) ? 'checked' : ''}>${esc(f.nombre)}</label>`).join('')}</div></section>
@@ -1958,10 +1951,10 @@ async function elegirPartida(code) {
   const o = obra(), f = FMT.get(code), sem = semTarjeta(code); let el = null;
   const ex = p => S.regs.find(r => r.obraId === o.id && r.tipo === code && r.semana === sem && r.partida === p);
   const cuerpo = `<p class="sub" style="margin:0 0 10px">Semana ${sem}. Elige el frente o partida: cada una guarda su propio archivo y se queda como antecedente de lo solicitado.</p><div class="plist">${partLista(code).map(p => `<button type="button" class="btn" data-part="${esc(p)}"><span>${esc(p)}</span><small>${ex(p) ? 'Guardada' : 'Nueva'}</small></button>`).join('')}</div>`;
-  const pr = dialogo(f.nombre + ' · partidas', cuerpo, [['Cerrar', null], ['+ Nueva partida', 'nueva', 'p']]);
+  const pr = dialogo(f.nombre + ' · partidas', cuerpo, [['Cerrar', null], ...(ES_VER ? [] : [['+ Nueva partida', 'nueva', 'p']])]);
   $('#dlgB').onclick = e => { const b = e.target.closest('[data-part]'); if (b) { el = b.dataset.part; dlg.close(); } };
   const r = await pr;
-  if (el) { const e1 = ex(el); return e1 ? abrir(e1.id) : nuevo(code, null, sem, el); }
+  if (el) { const e1 = ex(el); if (e1) return abrir(e1.id); if (ES_VER) return toast('Esa partida aún no tiene formato guardado.'); return nuevo(code, null, sem, el); }
   if (r === 'nueva') {
     await new Promise(z => setTimeout(z, 80));
     const x = await dialogo('Nueva partida o frente', `<label class="f"><span>Nombre corto (ej. Muros de durock, Cancelería, Pasillo norte). Quedará en la lista.</span><input id="nuevaOpc" maxlength="60" autocomplete="off"></label>`, [['Cancelar', null], ['Guardar y abrir', () => $('#nuevaOpc').value.trim() || false, 'p']]);
@@ -2022,15 +2015,16 @@ function datosNuevos(f, o, semana) {
     else if (s.tipo === 'texto') secciones[s.k] = s.def || '';
     else secciones[s.k] = '';
   });
-  return { cab, secciones, semana: semana || o.semana || 1, inicio: iniDe(o, semana || o.semana || 1), fecha: C.hoy(), orient: 'p' };
+  return { cab, secciones, semana: semana || semanaCalculada(), inicio: iniDe(o, semana || semanaCalculada()), fecha: C.hoy(), orient: 'p' };
 }
 function firmasNuevas(f, o) { const r = {}; f.firmas.forEach(([k, , , q]) => { r[k] = { nombre: q === 'fijo' ? (window.GS_FIJOS[k] || '') : '', img: '' }; }); return r; }
 
 async function nuevo(code, base, sem, partida) {
+  if (ES_VER) return toast('Solo lectura: no se puede crear formatos desde este enlace.');
   const o = obra(); if (!o) return;
   const f = FMT.get(code);
   if (f.bloqueado) return toast('Este formato está bloqueado: aún no está trabajado.');
-  const semana = sem || o.semana || 1, consecutivo = semana, folio = `${code}-${o.clave}-S${String(semana).padStart(2, '0')}${partida ? '-' + slug(partida).split('-').filter(w => w.length > 2).map(w => w.slice(0, 5)).join('-').toUpperCase() : ''}`;
+  const semana = sem || semanaCalculada(), consecutivo = semana, folio = `${code}-${o.clave}-S${String(semana).padStart(2, '0')}${partida ? '-' + slug(partida).split('-').filter(w => w.length > 2).map(w => w.slice(0, 5)).join('-').toUpperCase() : ''}`;
   ed = { f, id: `${o.clave}-${code}-S${semana}${partida ? '-' + slug(partida) : ''}`, nuevo: true, reg: { tipo: code, obraId: o.id, folio, consecutivo }, datos: base?.datos || datosNuevos(f, o, semana), firmas: base?.firmas || firmasNuevas(f, o), dirty: !!base, firmasDirty: false, cambios: 0, guardando: false };
   if (partida) ed.datos.partida = partida;
   if (code === 'AS' && !base) await traerPS(true);
@@ -2383,18 +2377,22 @@ document.addEventListener('change', e => {
   const t = e.target;
   if (t.value === ADD && t.dataset.p && ed) return agregarOpcion(t);
   if (t.id === 'fSem') { S.filtroSem = t.value; return vistaInicio(); }
-  if (t.id === 'swN' || t.id === 'swI') return cambiarSemana(false);
+  if (t.id === 'swN' || t.id === 'swI') return cambiarSemana();
   if (t.dataset.mat && ed) { const [k, i] = t.dataset.mat.split('.'); return matCambio(k, Number(i), t.value); }
   if (t.dataset.var && ed) { const [num, rest] = t.dataset.var.split(':'); const [k, i] = rest.split('.'); return varCambio(num, k, Number(i), t.value); }
   if (t.dataset.rptipo) { t.checked ? RP.tipos.add(t.dataset.rptipo) : RP.tipos.delete(t.dataset.rptipo); return vistaReporte(); }
   if (t.dataset.rpreg) { t.checked ? RP.excluir.delete(t.dataset.rpreg) : RP.excluir.add(t.dataset.rpreg); return vistaReporte(); }
-  if (t.dataset.importar && t.files?.length) { const fl = t.files[0]; t.value = ''; confirmar('Restaurar respaldo', 'Se agregarán las obras y formatos del respaldo. Si un formato ya existe, se reemplaza con la versión del respaldo.', 'Restaurar').then(async ok => { if (!ok) return; try { const n = await window.GS_LOCAL.importar(fl); toast(`Respaldo restaurado (${n} elementos).`); render(); } catch (e) { toast('Ese archivo no es un respaldo válido de la app.'); } }); return; }
-  if (t.dataset.foto && t.files?.length) { const fs = [...t.files]; t.value = ''; agregarFotos(t.dataset.foto, fs); }
+  if (t.dataset.importar && t.files?.length) { if (!ES_ADMIN) return toast('Sin permiso para restaurar respaldos.'); const fl = t.files[0]; t.value = ''; confirmar('Restaurar respaldo', 'Se agregarán las obras y formatos del respaldo. Si un formato ya existe, se reemplaza con la versión del respaldo.', 'Restaurar').then(async ok => { if (!ok) return; try { const n = await window.GS_LOCAL.importar(fl); toast(`Respaldo restaurado (${n} elementos).`); render(); } catch (e) { toast('Ese archivo no es un respaldo válido de la app.'); } }); return; }
+  if (t.dataset.foto && t.files?.length) { if (ES_VER) return toast('Solo lectura.'); const fs = [...t.files]; t.value = ''; agregarFotos(t.dataset.foto, fs); }
 });
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
   const a = b.dataset.a, k = b.dataset.k, i = Number(b.dataset.i);
   const arr = k && ed ? (ed.datos.secciones[k] || (ed.datos.secciones[k] = [])) : null;
+  const SOLO_ADMIN = ['nuevaObra','editarObra','respaldo','borrarTodo','elim','eliminar','duplicar'];
+  if (!ES_ADMIN && SOLO_ADMIN.includes(a)) return toast('Sin permiso en este enlace.');
+  if (ES_RESIDENTE && (a === 'delLi' || a === 'borrarFirma' || b.dataset.op === 'del')) return toast('Modo residente: no se puede borrar.');
+  if (ES_VER && !['inicio','reporte','rpGenerar','rpRango','filtro','vistaH','prevPdf','abrir','pdf','volver','pdfEd','abrirTarjeta','proySem'].includes(a)) return toast('Solo lectura.');
   switch (a) {
     case 'nuevaObra': return formObra(null);
     case 'editarObra': return formObra(b.dataset.id);
@@ -2430,7 +2428,7 @@ document.addEventListener('click', async e => {
     case 'dia': { const p = b.dataset.p; const v = !get(ed, p); set(ed, p, v); b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); return cambio(); }
     case 'cod': { const p = b.dataset.p, ciclo = ['', 'A', 'R', 'F', 'P', 'I']; const v = ciclo[(ciclo.indexOf(get(ed, p) || '') + 1) % ciclo.length]; set(ed, p, v); b.className = v === 'A' ? 'on' : v; b.firstChild.textContent = v || '–'; calcular(); return cambio(); }
     case 'todoA': { const p = b.dataset.p; set(ed, p, ['A', 'A', 'A', 'A', 'A', 'A']); const m = p.match(/secciones\.(\w+)\./); reSeccion(m[1]); return cambio(); }
-    case 'sigSemana': { const o = obra(); if (await confirmar('Abrir la siguiente semana', `Los formatos nuevos pasarán a la semana ${(o.semana || 1) + 1}. Lo de la semana actual queda guardado en su carpeta.`, 'Abrir semana')) cambiarSemana(true); return; }
+    case 'sigSemana': return cambiarSemana();
     case 'gdia': { const r = arr[i]; r.dias = r.dias || [false, false, false, false, false, false]; const j = Number(b.dataset.j); r.dias[j] = !r.dias[j]; $('#g-' + k).innerHTML = ganttHTML(ed.f.secciones.find(x => x.k === k)); return cambio(); }
     case 'cum': { const r = arr[i]; r.cumplio = r.cumplio === b.dataset.v ? '' : b.dataset.v; if (r.cumplio !== 'No') { r.resp = ''; r.causa = ''; } reSeccion(k); return cambio(); }
     case 'traerPS': return traerPS(false);
