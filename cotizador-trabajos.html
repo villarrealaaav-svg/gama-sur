@@ -1549,8 +1549,12 @@ function initFirebase() {
       var img = document.getElementById('globalLogoImg'); if (img) img.src = v;
     });
     // Directorio de clientes compartido
+    var remoteClientsTs = 0, appliedClientsTs = parseInt(localStorage.getItem('gamasur_clients_ts')||'0',10)||0;
+    fireDb.ref('gamasur/clients_ts').on('value', function(s) { remoteClientsTs = parseInt(s.val()||'0',10)||0; });
     fireDb.ref('gamasur/clients').on('value', function(snap) {
       var v = snap.val(); if (!v || applyingRemote) return;
+      if (remoteClientsTs && appliedClientsTs && remoteClientsTs <= appliedClientsTs) return;
+      if (remoteClientsTs > appliedClientsTs) { appliedClientsTs = remoteClientsTs; try { localStorage.setItem('gamasur_clients_ts', String(appliedClientsTs)); } catch(e) {} }
       applyingRemote = true;
       try { localStorage.setItem('gamasur_clients_global', JSON.stringify(v)); } catch(e) {}
       refreshClientSel();

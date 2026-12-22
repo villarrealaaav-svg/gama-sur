@@ -845,6 +845,8 @@ var FB_DASH={apiKey:"AIzaSyB0txTXmZEvYQX-uKvnJ6SVnP-yfeyhfBc",databaseURL:"https
 var fbDb=null,fbOk=false,_fbApply=false,_fbT={};
 function fbStatus(on){var p=document.getElementById('syncPill');if(!p)return;p.className='syncpill'+(on?' on':'');p.textContent=on?'● en línea':'○ local';}
 function fbParse(x){if(x==null)return null;if(typeof x==='string'){try{return JSON.parse(x);}catch(e){return null;}}return x;}
+var _fbTs={};try{_fbTs=JSON.parse(localStorage.getItem('rc_ts')||'{}')||{};}catch(e){_fbTs={};}
+function fbUnwrap(key,v){if(v&&typeof v==='object'&&!Array.isArray(v)&&('data' in v)&&('ts' in v)){if(v.ts&&_fbTs[key]&&v.ts<=_fbTs[key])return undefined;if(v.ts>_fbTs[key]){_fbTs[key]=v.ts;try{localStorage.setItem('rc_ts',JSON.stringify(_fbTs));}catch(e){}}return v.data;}return v;}
 function fbInit(){if(fbOk)return;try{if(typeof firebase==='undefined')return;if(!firebase.apps.length)firebase.initializeApp(FB_DASH);fbDb=firebase.database();fbOk=true;fbWire();}catch(e){fbOk=false;fbStatus(false);}}
 function fbData(key){
  if(key==='opps')return RC.opps.map(function(o){var c={};for(var k in o)c[k]=o[k];if(c.img&&c.img.indexOf('data:')===0)c.img='';return c;}); /* URLs de Supabase SI sincronizan (ligeras); base64 viejo se descarta */
@@ -853,13 +855,13 @@ function fbData(key){
  if(key==='genPins')return (typeof gPins!=='undefined'?gPins:{});
  return null;
 }
-function fbPush(key){if(!fbOk||_fbApply)return;clearTimeout(_fbT[key]);_fbT[key]=setTimeout(function(){try{fbDb.ref('gamasur/dashboard/'+key).set(JSON.stringify(fbData(key)));}catch(e){}},700);}
+function fbPush(key){if(!fbOk||_fbApply)return;clearTimeout(_fbT[key]);_fbT[key]=setTimeout(function(){_fbTs[key]=Date.now();try{localStorage.setItem('rc_ts',JSON.stringify(_fbTs));}catch(e){}try{fbDb.ref('gamasur/dashboard/'+key).set(JSON.stringify({ts:_fbTs[key],data:fbData(key)}));}catch(e){}},700);}
 function fbApplyRemoteOpps(arr){if(!Array.isArray(arr))return;try{localStorage.setItem('rc_clean','1');localStorage.setItem('rc_seed_notion','1');}catch(e){}/* datos remotos mandan: no dejar que la migracion/seed local los borre */var li={};RC.opps.forEach(function(o){if(o.img)li[o.id]=o.img;});try{var sv=JSON.parse(localStorage.getItem('rc_opps')||'[]');if(Array.isArray(sv))sv.forEach(function(o){if(o.img&&!li[o.id])li[o.id]=o.img;});}catch(e){}/* CLAVE: rescatar fotos del localStorage (en recarga la memoria esta vacia y el echo viene sin foto) */RC.opps=arr.map(function(o){if((!o.img||o.img==='')&&li[o.id])o.img=li[o.id];return o;});try{localStorage.setItem('rc_opps',JSON.stringify(RC.opps));}catch(e){}if(typeof rcReady!=='undefined'&&rcReady)rcRender();}
 function fbWire(){
  fbStatus(true);
  fbDb.ref('.info/connected').on('value',function(s){fbStatus(!!s.val());});
- fbDb.ref('gamasur/dashboard/opps').on('value',function(s){var v=fbParse(s.val());if(v==null){if(RC.opps&&RC.opps.length)fbPush('opps');return;}_fbApply=true;fbApplyRemoteOpps(v);_fbApply=false;});
- fbDb.ref('gamasur/dashboard/vend').on('value',function(s){var v=fbParse(s.val());
+ fbDb.ref('gamasur/dashboard/opps').on('value',function(s){var v=fbParse(s.val());if(v==null){if(RC.opps&&RC.opps.length)fbPush('opps');return;}v=fbUnwrap('opps',v);if(v===undefined)return;_fbApply=true;fbApplyRemoteOpps(v);_fbApply=false;});
+ fbDb.ref('gamasur/dashboard/vend').on('value',function(s){var v=fbParse(s.val());v=fbUnwrap('vend',v);if(v===undefined)return;
    if(v==null||(Array.isArray(v)&&v.length===0)){
      /* remoto vacio: NO borrar. Si hay vendedores en localStorage o memoria, restaurarlos y subirlos */
      var local=[];try{local=JSON.parse(localStorage.getItem('rc_vend')||'[]')||[];}catch(e){}
@@ -868,8 +870,8 @@ function fbWire(){
      return;
    }
    _fbApply=true;RC.vend=v;try{localStorage.setItem('rc_vend',JSON.stringify(v));}catch(e){}if(typeof rcReady!=='undefined'&&rcReady)rcRender();_fbApply=false;});
- fbDb.ref('gamasur/dashboard/palmPins').on('value',function(s){var v=fbParse(s.val());if(v==null){if(typeof mPins!=='undefined'&&Object.keys(mPins||{}).length)fbPush('palmPins');return;}_fbApply=true;if(typeof mPins!=='undefined'){mPins=v;try{localStorage.setItem('palmarena_pins',JSON.stringify(v));}catch(e){}if(typeof mRenderPins==='function')mRenderPins();if(typeof mRenderList==='function')mRenderList();if(typeof mCntUpd==='function')mCntUpd();}_fbApply=false;});
- fbDb.ref('gamasur/dashboard/genPins').on('value',function(s){var v=fbParse(s.val());if(v==null)return;_fbApply=true;gPins=v;try{localStorage.setItem('gen_pins',JSON.stringify(v));}catch(e){}if(GMAP){gRenderMarkers();gRenderList();}_fbApply=false;});
+ fbDb.ref('gamasur/dashboard/palmPins').on('value',function(s){var v=fbParse(s.val());if(v==null){if(typeof mPins!=='undefined'&&Object.keys(mPins||{}).length)fbPush('palmPins');return;}v=fbUnwrap('palmPins',v);if(v===undefined)return;_fbApply=true;if(typeof mPins!=='undefined'){mPins=v;try{localStorage.setItem('palmarena_pins',JSON.stringify(v));}catch(e){}if(typeof mRenderPins==='function')mRenderPins();if(typeof mRenderList==='function')mRenderList();if(typeof mCntUpd==='function')mCntUpd();}_fbApply=false;});
+ fbDb.ref('gamasur/dashboard/genPins').on('value',function(s){var v=fbParse(s.val());if(v==null)return;v=fbUnwrap('genPins',v);if(v===undefined)return;_fbApply=true;gPins=v;try{localStorage.setItem('gen_pins',JSON.stringify(v));}catch(e){}if(GMAP){gRenderMarkers();gRenderList();}_fbApply=false;});
 }
 /* envolver guardados existentes para empujar al sync */
 if(typeof rcSaveOpps==='function'){var _rcSO=rcSaveOpps;rcSaveOpps=function(){_rcSO();fbPush('opps');};}

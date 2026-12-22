@@ -1085,6 +1085,7 @@ const INITIAL_CFG = {"sysName":"GamaSur — Materiales de Construcción","ciudad
 ═════════════════════════════════════════════════ */
 const CFG_KEY = 'gamasur_cfg';
 const DATA_KEY = 'gamasur_data';
+let dbTs=parseInt(localStorage.getItem('gamasur_db_ts')||'0',10)||0, remoteDbTs=0;
 const LOGO_KEY = 'gamasur_logo_global';   // compartido por TODAS las apps del mismo origen
 const IVA = 0.16;
 const PAGE_SIZE = 50;
@@ -1145,9 +1146,12 @@ function initFirebase(){
     fireDb = firebase.database();
     fireDb.ref('.info/connected').on('value', s=> setSync(s.val()?'on':'off'));
     // Precios (db)
+    fireDb.ref('gamasur/db_ts').on('value', s=>{ remoteDbTs=parseInt(s.val()||'0',10)||0; });
     fireDb.ref('gamasur/db').on('value', snap=>{
       const v=snap.val();
       if(!v || !Array.isArray(v) || !v.length) return;
+      if(remoteDbTs && dbTs && remoteDbTs<=dbTs) return;
+      if(remoteDbTs>dbTs){ dbTs=remoteDbTs; try{ localStorage.setItem('gamasur_db_ts', String(dbTs)); }catch(e){} }
       applyingRemote=true;
       db=v;
       try{ localStorage.setItem(DATA_KEY, JSON.stringify(db)); }catch(e){}
@@ -1158,6 +1162,7 @@ function initFirebase(){
     fireDb.ref('gamasur/cfg').on('value', snap=>{
       const v=snap.val();
       if(!v || typeof v!=='object') return;
+      if((v.ts||0) && (cfg.ts||0) && v.ts<=cfg.ts) return;
       applyingRemote=true;
       const keepLogo=cfg.logo; Object.assign(cfg, v); if(keepLogo&&!cfg.logo) cfg.logo=keepLogo;
       normalizeCotCfg();
@@ -1184,6 +1189,10 @@ function pushCloud(){
   if(!fireDb || applyingRemote) return;
   setSync('syncing');
   const cfgClean = {...cfg}; delete cfgClean.logo;   // el logo va en su propio nodo (liviano)
+  cfg.ts=Date.now(); cfgClean.ts=cfg.ts;
+  try{ localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }catch(e){}
+  dbTs=Date.now(); try{ localStorage.setItem('gamasur_db_ts', String(dbTs)); }catch(e){}
+  fireDb.ref('gamasur/db_ts').set(dbTs).catch(()=>{});
   fireDb.ref('gamasur/db').set(db).catch(()=>{});
   fireDb.ref('gamasur/cfg').set(cfgClean).then(()=>setSync('on')).catch(()=>setSync('off'));
 }

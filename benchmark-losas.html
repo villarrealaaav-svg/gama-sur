@@ -854,6 +854,7 @@ const MK=[
 
 const EMSUB=()=>Object.fromEntries(MK.map(([k])=>[k,0]));
 const STORE='bmark_v4';
+let benchTs=0;
 
 /* ═══ ESTADO MUTABLE ═══ */
 let SYS=[];
@@ -873,13 +874,14 @@ const getT=(s,m)=>m==='p'?totP(s):totA(s);
 /* ═══ PERSISTENCIA ═══ */
 function saveState(){
   SYS.forEach(s=>{s.mat=eMat[s.id];s.mo=eMo[s.id];s.eq=eEq[s.id];s.ms={...eMs[s.id]};});
-  try{localStorage.setItem(STORE,JSON.stringify({sys:SYS,df}));}catch(e){}
+  benchTs=Date.now();
+  try{localStorage.setItem(STORE,JSON.stringify({sys:SYS,df,ts:benchTs}));}catch(e){}
   pushCloud();
 }
 function loadState(){
   try{
     const d=JSON.parse(localStorage.getItem(STORE)||'null');
-    if(d?.sys?.length){SYS=d.sys;if(d.df)df=d.df;return true;}
+    if(d?.sys?.length){SYS=d.sys;if(d.df)df=d.df;if(d.ts)benchTs=d.ts;return true;}
   }catch(e){}
   return false;
 }
@@ -1648,10 +1650,12 @@ function initFirebase(){
     fireDb.ref('gamasur/benchmark').on('value',snap=>{
       const d=snap.val();
       if(!d||!d.sys||!d.sys.length)return;
+      if((d.ts||0)&&benchTs&&d.ts<=benchTs)return;
+      if(d.ts)benchTs=d.ts;
       applyingRemote=true;
       SYS=d.sys; if(d.df)df=d.df;
       SYS.forEach(s=>{eMat[s.id]=s.mat;eMo[s.id]=s.mo;eEq[s.id]=s.eq;eMs[s.id]={...s.ms};});
-      try{localStorage.setItem(STORE,JSON.stringify({sys:SYS,df}));}catch(e){}
+      try{localStorage.setItem(STORE,JSON.stringify({sys:SYS,df,ts:benchTs}));}catch(e){}
       const ds=$('discSlider'); if(ds){ds.value=Math.round(df*100);$('discVal').textContent=Math.round(df*100)+'%';}
       refreshSels();refreshCardSel();renderAll();render1v1();renderPriceEditor();renderCard();
       applyingRemote=false;
@@ -1664,7 +1668,7 @@ function initFirebase(){
 function pushCloud(){
   if(!fireDb||applyingRemote)return;
   setSync('syncing');
-  fireDb.ref('gamasur/benchmark').set({sys:SYS,df}).then(()=>setSync('on')).catch(()=>setSync('off'));
+  fireDb.ref('gamasur/benchmark').set({sys:SYS,df,ts:benchTs}).then(()=>setSync('on')).catch(()=>setSync('off'));
 }
 
 /* ═══ INIT ═══ */

@@ -949,6 +949,7 @@
     <button class="tab" data-tab="prefactura">Prefactura</button>
   </div>
 
+  <div id="espejoBanner" class="no-print" style="display:none;margin:0 0 12px;padding:10px 14px;border-radius:10px;font-size:13px;line-height:1.5;"></div>
   <div class="tab-panel active" id="panel-general">
     <div class="two-col">
       <section>
@@ -956,17 +957,6 @@
         <div class="body">
           <div class="field"><label>Razón social / Nombre</label>
             <input type="text" id="emisorNombre" value="FRANCISCO JAVIER CAB RUIZ"></div>
-          <div class="field-row">
-            <div class="field"><label>RFC</label>
-              <input type="text" id="emisorRFC" value="CARF8110049V7" class="code"></div>
-            <div class="field"><label>Régimen fiscal</label>
-              <select id="emisorRegimen">
-                <option value="612">612 · Actividades Empresariales</option>
-                <option value="626" selected>626 · RESICO Personas Físicas</option>
-                <option value="605">605 · Sueldos y Salarios</option>
-                <option value="606">606 · Arrendamiento</option>
-              </select></div>
-          </div>
           <div class="field"><label>Dirección fiscal</label>
             <input type="text" id="emisorDireccion" value="CALLE ARROYO SAN, #305 COL. LA SIERRA, TEAPA, TABASCO"></div>
           <div class="field-row">
@@ -1042,15 +1032,6 @@
             <span style="font-size:10px;color:var(--ink-mute);">La utilidad se incluye en el P.U. · el cliente NO la ve</span>
           </div>
         </div>
-        <details style="margin-top:10px;">
-          <summary style="cursor:pointer;font-size:10px;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink-soft);font-weight:600;padding:6px 0;border-top:1px dashed var(--blue-200);">⚙ Ajuste manual de utilidad y descuento</summary>
-          <div class="utility-mode" style="margin-top:8px;">
-            <div class="field"><label>Utilidad aplicada (%) — embebida en P.U.</label>
-              <input type="number" id="utilidadPct" step="0.01" min="0" max="100" value="0"></div>
-            <div class="field"><label>Descuento sobre subtotal (%)</label>
-              <input type="number" id="descuentoPct" step="0.01" min="0" max="100" value="0"></div>
-          </div>
-        </details>
         <div class="toggle-row" style="margin-top:7px;">
           <div class="toggle on" id="ivaToggle"></div>
           <span class="toggle-label">Trasladar IVA 16%</span>
@@ -1193,7 +1174,7 @@
     </section>
 
     <section>
-      <h2>Precios de paneles MAKROS <span class="hint">$ MXN/ml · precio venta sin IVA · enlazado al Gestor de Precios, solo visible</span></h2>
+      <h2>Precios de paneles MAKROS <span class="hint">$ MXN/ml · precio compra sin IVA · enlazado al Gestor de Precios, solo visible</span></h2>
       <div class="body">
         <div class="price-grid" id="priceGrid"></div>
         <div style="margin-top:9px;font-size:10px;color:var(--ink-soft);border-left:3px solid var(--blue-brand);padding-left:10px;">
@@ -1221,8 +1202,13 @@
       <h2>Costos operativos y vigencia</h2>
       <div class="body">
         <div class="field-row-3">
-          <div class="field"><label>Costo maniobra ($ MXN)</label>
-            <input type="number" id="laborCost" value="36500" step="100"></div>
+          <div class="field"><label>Costo flete / maniobra ($ MXN)</label>
+            <input type="number" id="laborCost" value="36500" step="100">
+            <div id="fleteFuenteInfo" style="font-size:11px;margin-top:5px;line-height:1.45;"></div>
+            <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="ghost" id="btnFleteManual">✏ Modificar manualmente</button>
+              <button type="button" class="ghost" id="btnFleteCubicaje" style="display:none;">🚚 Volver al precio del cubicaje</button>
+            </div></div>
           <div class="field"><label>Anticipo solicitado (%)</label>
             <input type="number" id="anticipoPct" value="100" step="1" min="0" max="100"></div>
           <div class="field"><label>Vigencia de cotización</label>
@@ -1250,7 +1236,7 @@
       <div style="display:flex;gap:6px;">
         <button class="ghost" id="btnToggleView">Vista compacta</button>
         <button class="print" onclick="exportDespiece();location.href='logistica-3d.html'">🚚 Logística 3D</button>
-        <button class="print" onclick="window.print()">🖨 Imprimir / PDF</button>
+        <button class="print" onclick="imprimirSeguro()">🖨 Imprimir / PDF</button>
       </div>
     </div>
     <section><h2>Resumen ejecutivo</h2>
@@ -1273,7 +1259,7 @@
       <div class="title">Pedido Novidesa <span style="font-weight:400;color:var(--ink-soft);">— sin precios · listo para planta</span></div>
       <div style="display:flex;gap:6px;">
         <button class="excel" id="btnExportNovidesaXls">⬇ Descargar Excel</button>
-        <button class="print" onclick="window.print()">🖨 Imprimir / PDF</button>
+        <button class="print" onclick="imprimirSeguro()">🖨 Imprimir / PDF</button>
       </div>
     </div>
     <div class="novidesa-doc" id="novidesaDoc"></div>
@@ -1281,7 +1267,10 @@
 
   <div class="tab-panel" id="panel-cotizacion">
     <div class="doc-toolbar">
-      <div class="title">Cotización <span class="docnum-display" id="cotNumDisplay"></span></div>
+      <div class="title">Cotización <span class="docnum-display" id="cotNumDisplay"></span>
+        <input type="text" id="cotNumInput" title="Modificar número de cotización"
+          style="width:150px;margin-left:8px;padding:4px 7px;border:1px solid var(--blue-200);border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;">
+      </div>
       <div style="display:flex;align-items:center;gap:14px;">
         <span class="toggle-row" style="padding:0;gap:8px;">
           <span class="toggle" id="descToggle" onclick="toggleDescuento()" title="Aplicar descuento %"></span>
@@ -1293,6 +1282,15 @@
         </span>
         <button class="print" id="printCot">🖨 Imprimir / PDF</button>
       </div>
+    </div>
+    <div class="no-print" style="display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:8px 12px;border:1px solid var(--blue-200);border-radius:10px;background:#fff;">
+      <span class="toggle" id="fleteUtilToggle" onclick="toggleFleteUtil()" title="Sumar un % de utilidad sobre el flete"></span>
+      <span class="toggle-label">Utilidad de flete</span>
+      <input type="number" id="fleteUtilPctInline" step="0.5" min="0" max="100" value="0"
+             oninput="setFleteUtilPct(this.value)"
+             style="width:64px;padding:4px 6px;border:1px solid var(--blue-200);border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12px;text-align:right;display:none;">
+      <span id="fleteUtilPctSign" style="font-size:13px;font-weight:700;color:var(--ink-soft);display:none;">%</span>
+      <span style="font-size:11px;color:var(--ink-mute);">Suma sobre el flete · en la cotización solo se ve el resultado, no el %</span>
     </div>
     <div id="utilidadInterna" class="no-print" style="margin:0 0 12px;padding:12px 14px;border:2px dashed #b45309;border-radius:10px;background:#fffbeb;color:#78350f;font-size:13px;"></div>
     <div class="document" id="cotizacionDoc"></div>
@@ -1324,14 +1322,14 @@ const TOLERANCE   = 0.12;
 const PANEL_DENSITY = 20; // default; M16 usa 16 kg/m3
 
 const PANEL_TYPES = [
-  // defaultPrice = precio VENTA sin IVA del Gestor de Precios (respaldo);
+  // defaultPrice = precio COMPRA sin IVA del Gestor de Precios (respaldo);
   // al abrir, syncPreciosGestor() sobrescribe con el valor vivo del Gestor.
-  { code: 'M16', espesor: 15, maxClaro: 4.00, color: 'var(--c-m16)', hex: '#cfe8f3', defaultPrice: 307.05, estimated: false, densidad: 16 },
-  { code: 'M18', espesor: 18, maxClaro: 4.50, color: 'var(--c-m18)', hex: '#d4e7c5', defaultPrice: 388.48, estimated: false },
-  { code: 'M20', espesor: 20, maxClaro: 5.40, color: 'var(--c-m20)', hex: '#fff0b3', defaultPrice: 410.54, estimated: false },
-  { code: 'M25', espesor: 25, maxClaro: 6.00, color: 'var(--c-m25)', hex: '#f8c8c8', defaultPrice: 466.88, estimated: false },
-  { code: 'M29', espesor: 29, maxClaro: 7.40, color: 'var(--c-m29)', hex: '#c5d8f0', defaultPrice: 521.43, estimated: false },
-  { code: 'M32', espesor: 32, maxClaro: 9.00, color: 'var(--c-m32)', hex: '#ddc5e8', defaultPrice: 529.84, estimated: false },
+  { code: 'M16', espesor: 15, maxClaro: 4.00, color: 'var(--c-m16)', hex: '#cfe8f3', defaultPrice: 236.43, estimated: false, densidad: 16 },
+  { code: 'M18', espesor: 18, maxClaro: 4.50, color: 'var(--c-m18)', hex: '#d4e7c5', defaultPrice: 299.13, estimated: false },
+  { code: 'M20', espesor: 20, maxClaro: 5.40, color: 'var(--c-m20)', hex: '#fff0b3', defaultPrice: 316.12, estimated: false },
+  { code: 'M25', espesor: 25, maxClaro: 6.00, color: 'var(--c-m25)', hex: '#f8c8c8', defaultPrice: 359.50, estimated: false },
+  { code: 'M29', espesor: 29, maxClaro: 7.40, color: 'var(--c-m29)', hex: '#c5d8f0', defaultPrice: 401.50, estimated: false },
+  { code: 'M32', espesor: 32, maxClaro: 9.00, color: 'var(--c-m32)', hex: '#ddc5e8', defaultPrice: 407.97, estimated: false },
 ];
 
 const REGIMENES = {
@@ -1363,14 +1361,16 @@ const STATE = {
   activePresetId: null,
   customers: [],
   config: {
-    utilidadPct: 0, descuentoPct: 0, descuentoOn: false, laborCost: 36500,
+    utilidadPct: 0, descuentoPct: 0, descuentoOn: false, laborCost: 0,
+    fleteModo: 'cubicaje', fleteCubicaje: null, fleteUltimoValido: 0, espejoTs: 0,
+    fleteUtilOn: false, fleteUtilPct: 0,
     anticipoPct: 100, iva: true, vigencia: null,
     compactView: false, areaModo: 'area',
   },
   manualPaneles: {},
   emisor: {
     nombre: 'FRANCISCO JAVIER CAB RUIZ',
-    rfc: 'CARF8110049V7', regimen: '626',
+    rfc: '', regimen: '',
     direccion: 'CALLE ARROYO SAN, #305 COL. LA SIERRA, TEAPA, TABASCO',
     tel: '9932510738', mail: '',
   },
@@ -1428,16 +1428,17 @@ function loadLocal() {
   } catch(e){}
 }
 function markDirty() {
-  isDirty = true;
-  document.getElementById('savedDot').classList.add('dirty');
-  document.getElementById('savedLabel').textContent = 'cambios sin guardar';
+  // persistLocal() ya sobrescribio al momento: no hay cambios sin guardar.
+  isDirty = false;
+  document.getElementById('savedDot').classList.remove('dirty');
+  document.getElementById('savedLabel').textContent = 'guardado automático ✓';
   const obra = STATE.cliente.obra || STATE.cliente.nombre || '';
-  document.title = (obra ? `● ${obra}` : '●') + ' · Cuantificador Makros';
+  document.title = obra ? `${obra} · Cuantificador Makros` : 'Cuantificador Makros · GAMA SUR';
 }
 function markClean() {
   isDirty = false;
   document.getElementById('savedDot').classList.remove('dirty');
-  document.getElementById('savedLabel').textContent = 'guardado';
+  document.getElementById('savedLabel').textContent = 'guardado automático ✓';
   // Actualizar título de la pestaña del navegador
   const obra = STATE.cliente.obra || STATE.cliente.nombre || '';
   document.title = obra
@@ -1658,8 +1659,18 @@ function computeFinancials() {
   const descuentoPct = STATE.config.descuentoOn ? (Number(STATE.config.descuentoPct) || 0) : 0;
   const descuentoMonto = subtotalConUtilidad * (descuentoPct / 100);
   const subtotalCliente = subtotalConUtilidad - descuentoMonto;
-  // Maniobra se suma DESPUÉS (desglose separado, cliente sí lo ve)
-  const labor = Number(STATE.config.laborCost) || 0;
+  // Flete/maniobra: enlazado al Cubicaje o manual ignorando cubicaje.
+  const fc = STATE.config.fleteCubicaje;
+  const fleteEnlazado = STATE.config.fleteModo !== 'manual' && fc && Number(fc.total) > 0;
+  // ANTIFALLO: el flete jamas queda en blanco ni en 0 si existe un precio valido.
+  const laborBase = fleteEnlazado ? Number(fc.total)
+    : (STATE.config.fleteModo === 'manual' && Number(STATE.config.laborCost) > 0
+      ? Number(STATE.config.laborCost) : 0);
+  const fleteFuente = fleteEnlazado ? 'cubicaje' : 'manual';
+  // Utilidad de flete: % que SUMA sobre el flete; cliente solo ve el resultado.
+  const fleteUtilPct = STATE.config.fleteUtilOn ? (Number(STATE.config.fleteUtilPct) || 0) : 0;
+  const fleteUtilMonto = laborBase * (fleteUtilPct / 100);
+  const labor = laborBase + fleteUtilMonto;
   const baseFinal = subtotalCliente + labor;
   // IVA sobre (materiales con utilidad + maniobra)
   const iva = (STATE.config.iva !== false) ? baseFinal * 0.16 : 0;
@@ -1668,6 +1679,7 @@ function computeFinancials() {
     groups, subtotalPaneles, subtotalExtras, subtotalMateriales,
     labor, utilidadPct, utilidadMonto, subtotalConUtilidad,
     descuentoPct, descuentoMonto, subtotalCliente, baseFinal, iva, total,
+    laborBase, fleteFuente, fleteUtilPct, fleteUtilMonto,
   };
 }
 
@@ -1736,14 +1748,14 @@ function renderPrices() {
         ${p.code} · ${p.espesor} cm
         ${p.estimated ? '<span class="est">ajustar</span>' : ''}
       </div>
-      <input type="number" step="0.01" min="0" value="${STATE.prices[p.code]}" data-code="${p.code}" readonly disabled title="Precio venta sin IVA del Gestor de Precios — se edita allá">
-      <div class="unit">$/ml venta sin IVA · Gestor de Precios · claro hasta ${fmtNum(p.maxClaro,2)} m</div>
+      <input type="number" step="0.01" min="0" value="${STATE.prices[p.code]}" data-code="${p.code}" readonly disabled title="Precio compra sin IVA del Gestor de Precios — se edita allá">
+      <div class="unit">$/ml compra sin IVA · Gestor de Precios · claro hasta ${fmtNum(p.maxClaro,2)} m</div>
     `;
     grid.appendChild(cell);
   });
   // Solo visibles: el precio se edita en el Gestor de Precios y aquí se sobrescribe.
 }
-/* Sobrescribe STATE.prices con el precio VENTA sin IVA del Gestor de Precios.
+/* Sobrescribe STATE.prices con el precio COMPRA sin IVA del Gestor de Precios.
    Fuente viva: localStorage 'gamasur_data' y nodo Firebase gamasur/db.
    Panel MAKROS II Entrepiso por espesor; se excluye la variante "Sin Postes". */
 function preciosDesdeGestor(db) {
@@ -1753,9 +1765,9 @@ function preciosDesdeGestor(db) {
     const fila = db.find(x => x && /MAKROS/i.test(x.descripcion || '')
       && new RegExp('\\b' + p.espesor + '\\s*cm\\b', 'i').test(x.descripcion || '')
       && !/sin\\s*postes/i.test(x.descripcion || '')
-      && Number(x.precioVenta) > 0);
-    if (fila && STATE.prices[p.code] !== Number(fila.precioVenta)) {
-      STATE.prices[p.code] = Number(fila.precioVenta);
+      && Number(x.precioCompra) > 0);
+    if (fila && STATE.prices[p.code] !== Number(fila.precioCompra)) {
+      STATE.prices[p.code] = Number(fila.precioCompra);
       cambio = true;
     }
   });
@@ -1802,8 +1814,8 @@ function renderManualPaneles() {
     const rowsHtml = rows.map((row, idx) => `
       <div class="manual-row">
         <span class="mr-lbl">L:</span>
-        <input type="number" step="0.01" min="0" value="${row.largo}" data-code="${p.code}" data-idx="${idx}" data-field="largo">
-        <input type="number" step="1" min="0" value="${row.qty}" data-code="${p.code}" data-idx="${idx}" data-field="qty">
+        <input type="number" step="0.01" min="0" max="15" value="${row.largo}" data-code="${p.code}" data-idx="${idx}" data-field="largo">
+        <input type="number" step="1" min="0" max="1000000000" value="${row.qty}" data-code="${p.code}" data-idx="${idx}" data-field="qty">
         ${rows.length > 1 ? `<button type="button" class="mr-rm" data-code="${p.code}" data-idx="${idx}" title="Quitar renglón">✕</button>` : ''}
       </div>
     `).join('');
@@ -1823,8 +1835,12 @@ function renderManualPaneles() {
     inp.addEventListener('input', e => {
       const code = e.target.dataset.code, idx = Number(e.target.dataset.idx), field = e.target.dataset.field;
       const row = STATE.manualPaneles[code][idx]; if (!row) return;
-      row[field] = e.target.value === '' ? 0 : Number(e.target.value);
-      persistLocal(); markDirty(); renderAll(); // NO renderManualPaneles aquí: no reconstruir el input que se está editando
+      let val = e.target.value === '' ? 0 : Number(e.target.value);
+      if (!isFinite(val) || val < 0) val = 0;
+      if (field === 'qty' && val > 1000000000) { val = 1000000000; showToast('⚠ Cantidad absurda: se limitó a 1,000,000,000 piezas en ese renglón. Revisa los ceros.', 'error'); }
+      if (field === 'largo' && val > 15) { val = 15; showToast('⚠ Largo absurdo: se limitó a 15 m. Revisa los ceros.', 'error'); }
+      row[field] = val;
+      persistLocal(); markDirty(); scheduleRenderAll(); // debounce: no recalcular/renderizar en cada tecla; NO renderManualPaneles: no reconstruir el input editado
     });
   });
   grid.querySelectorAll('.mc-add').forEach(btn => {
@@ -1940,8 +1956,7 @@ function renderAreas() {
       const r = computeArea(area);
       const calcEl = row.querySelector('.calc');
       _updateCalcCell(calcEl, r, area);
-      renderQuant(); renderDiagrams(); renderMinimap(); renderExecSummary();
-      renderCotizacion(); renderPrefactura(); renderNovidesa();
+      scheduleDerivedRender(); // debounce sin reconstruir el input que se está editando
     });
   });
   wrap.querySelectorAll('button[data-act]').forEach(btn => {
@@ -2170,6 +2185,14 @@ function renderPresets() {
   STATE.presets.forEach(p => {
     const card = document.createElement('div');
     card.className = 'preset-card' + (STATE.activePresetId === p.id ? ' active' : '');
+    card.style.cursor = 'pointer';
+    card.title = 'Tocar para aplicar este preset';
+    card.addEventListener('click', ev => {
+      if (ev.target.closest('button')) return;
+      STATE.activePresetId = p.id;
+      STATE.config.utilidadPct = Number(p.utilidad) || 0;
+      persistLocal(); markDirty(); renderAll();
+    });
     card.innerHTML = `
       <div class="pname">${p.nombre}</div>
       <div class="putility">+ ${fmtNum(p.utilidad,2)} %</div>
@@ -2189,18 +2212,18 @@ function renderPresets() {
       if (btn.dataset.act === 'apply') {
         STATE.activePresetId = id;
         STATE.config.utilidadPct = Number(p.utilidad) || 0;
-        document.getElementById('utilidadPct').value = Number(p.utilidad) || 0;
       }
       if (btn.dataset.act === 'edit') {
         const n = prompt('Nombre del cliente:', p.nombre); if (n === null) return;
         const u = prompt('Utilidad % a aplicar:', p.utilidad); if (u === null) return;
         p.nombre = n.trim() || p.nombre;
         p.utilidad = Number(u) || 0;
+        if (STATE.activePresetId === id) STATE.config.utilidadPct = p.utilidad;
       }
       if (btn.dataset.act === 'del') {
         if (!confirm(`¿Eliminar "${p.nombre}"?`)) return;
         STATE.presets = STATE.presets.filter(x => x.id !== id);
-        if (STATE.activePresetId === id) STATE.activePresetId = null;
+        if (STATE.activePresetId === id) { STATE.activePresetId = null; STATE.config.utilidadPct = 0; }
       }
       persistLocal(); markDirty(); renderAll();
     });
@@ -2398,7 +2421,7 @@ function renderExecSummary() {
     <div class="exec-card">
       <div class="lbl">Costo paneles</div>
       <div class="val" style="font-size:14px;">${fmtMoney(fin.subtotalPaneles)}</div>
-      <div class="sub">costo de compra</div>
+      <div class="sub">precio compra sin IVA</div>
     </div>
     <div class="exec-card primary">
       <div class="lbl">Total cotización</div>
@@ -2589,8 +2612,9 @@ function renderMinimap() {
       if (r.panelType) {
         // Cada panel ocupa PANEL_WIDTH en el eje de distribución (wPx)
         const panelW = (PANEL_WIDTH / r.ladoLargo) * wPx;
-        for (let i = 0; i < r.paneles; i++) {
-          svg += `<rect x="${cursorX + i*panelW}" y="${yTop}" width="${panelW}" height="${hPx}" fill="${color}" stroke="#0a0a0a" stroke-width="0.5"/>`;
+        const drawN = Math.min(r.paneles, 200), drawStep = r.paneles / drawN; // visual agrupado, cálculo numérico intacto
+        for (let i = 0; i < drawN; i++) {
+          svg += `<rect x="${cursorX + i*drawStep*panelW}" y="${yTop}" width="${drawStep*panelW}" height="${hPx}" fill="${color}" stroke="#0a0a0a" stroke-width="0.5"/>`;
         }
         // Residuo: zona que sobra después del último panel completo
         if (r.residuo > 0.001) {
@@ -2665,8 +2689,9 @@ function renderDiagrams() {
     if (r.panelType) {
       const panelW = (PANEL_WIDTH / r.ladoLargo) * w;
       const color = r.panelType.color;
-      for (let i = 0; i < r.paneles; i++) {
-        svg += `<rect class="panel-rect" x="${ox + i*panelW}" y="${oy}" width="${panelW}" height="${h}" fill="${color}"/>`;
+      const drawN = Math.min(r.paneles, 200), drawStep = r.paneles / drawN; // visual agrupado, cálculo numérico intacto
+      for (let i = 0; i < drawN; i++) {
+        svg += `<rect class="panel-rect" x="${ox + i*drawStep*panelW}" y="${oy}" width="${drawStep*panelW}" height="${h}" fill="${color}"/>`;
       }
       if (r.cubrimiento < r.ladoLargo) {
         const xRes = ox + r.cubrimiento / r.ladoLargo * w;
@@ -2840,7 +2865,7 @@ function renderNovidesa() {
     <div style="font-size:10px;color:var(--ink-soft);line-height:1.6;border-top:1px solid var(--blue-200);padding-top:10px;margin-top:10px;">
       <strong style="color:var(--blue-deep);">Especificaciones:</strong> Panel MAKROS II de entrepiso aislante. Densidad 20 kg/m³. Ancho fijo 60 cm. Largo a medida exacta del claro.<br>
       <strong style="color:var(--blue-deep);">Solicitud:</strong> Favor de cotizar fabricación y entrega. Confirmar tiempos.<br>
-      <strong style="color:var(--blue-deep);">${STATE.emisor.nombre}</strong> · RFC ${STATE.emisor.rfc} · Tel ${STATE.emisor.tel}
+      <strong style="color:var(--blue-deep);">${STATE.emisor.nombre}</strong> · Tel ${STATE.emisor.tel}
     </div>
   `;
 }
@@ -3169,21 +3194,60 @@ function renderCotizacion() {
   const ui = document.getElementById('utilidadInterna');
   if (ui) {
     const preset = (STATE.presets || []).find(p => p.id === STATE.activePresetId);
-    const neta = f.utilidadMonto - f.descuentoMonto;
-    ui.innerHTML = '<strong>🔒 Interno — no se imprime ni lo ve el cliente</strong><br>'
-      + 'Preset: <strong>' + zwEsc(preset ? preset.nombre : 'manual / sin preset') + '</strong>'
-      + ' · Utilidad aplicada: <strong>' + fmtNum(f.utilidadPct, 2) + ' %</strong>'
-      + ' sobre materiales ' + fmtMoney(f.subtotalMateriales)
-      + ' (paneles ' + fmtMoney(f.subtotalPaneles) + ' + extras ' + fmtMoney(f.subtotalExtras) + ')'
-      + '<br>Utilidad en dinero: <strong>' + fmtMoney(f.utilidadMonto) + '</strong>'
-      + (f.descuentoMonto > 0 ? ' · Descuento: -' + fmtMoney(f.descuentoMonto) + ' (' + fmtNum(f.descuentoPct, 2) + '%) · Utilidad neta: <strong>' + fmtMoney(neta) + '</strong>' : '')
-      + ' · Subtotal con utilidad: ' + fmtMoney(f.subtotalConUtilidad)
-      + ' · Maniobra: ' + fmtMoney(f.labor) + ' · Total cliente: <strong>' + fmtMoney(f.total) + '</strong>';
+    const neta = f.utilidadMonto - f.descuentoMonto + f.fleteUtilMonto;
+    const fc = STATE.config.fleteCubicaje;
+    const fuenteTxt = f.fleteFuente === 'cubicaje'
+      ? 'del Cubicaje' + (fc && fc.viajes ? ' (' + fc.viajes + ' viajes · ' + Number(fc.piezas||0).toLocaleString('es-MX') + ' piezas)' : '')
+      : 'manual, ignorando el cubicaje' + (fc && isFinite(Number(fc.total)) ? ' (cubicaje: ' + fmtMoney(fc.total) + ')' : '');
+    // Dona de composicion bruta: el descuento se muestra y se resta aparte.
+    const seg = [
+      ['Material', f.subtotalMateriales, '#2563eb'],
+      ['Utilidad material', f.utilidadMonto, '#16a34a'],
+      ['Flete', f.laborBase, '#f59e0b'],
+    ];
+    if (f.fleteUtilMonto > 0) seg.push(['Utilidad de flete', f.fleteUtilMonto, '#84cc16']);
+    if (f.iva > 0) seg.push(['IVA', f.iva, '#64748b']);
+    if (f.descuentoMonto > 0) seg.push(['Descuento (se resta)', f.descuentoMonto, '#dc2626']);
+    const segTot = seg.reduce((s,x)=>s+Math.max(0,x[1]),0) || 1;
+    let acc = 0; const R = 52, CIRC = 2*Math.PI*R;
+    const arcs = seg.filter(x=>x[1]>0).map(x=>{
+      const frac = x[1]/segTot, dash = frac*CIRC, off = -acc*CIRC; acc += frac;
+      return '<circle cx="70" cy="70" r="'+R+'" fill="none" stroke="'+x[2]+'" stroke-width="26"'
+        + ' stroke-dasharray="'+dash.toFixed(2)+' '+(CIRC-dash).toFixed(2)+'"'
+        + ' stroke-dashoffset="'+off.toFixed(2)+'" transform="rotate(-90 70 70)"><title>'
+        + zwEsc(x[0])+' '+fmtMoney(x[1])+'</title></circle>';
+    }).join('');
+    const legend = seg.map(x=>'<div style="display:flex;gap:7px;align-items:center;margin:2px 0;">'
+      + '<span style="width:11px;height:11px;border-radius:3px;background:'+x[2]+';flex:none;"></span>'
+      + '<span style="flex:1;">'+zwEsc(x[0])+'</span><strong>'+fmtMoney(x[1])+'</strong></div>').join('');
+    const cobrasMaterial = f.subtotalMateriales + f.utilidadMonto;
+    ui.innerHTML = '<strong>🔒 Interno — no se imprime ni lo ve el cliente</strong>'
+      + '<div style="margin-top:10px;background:#fff;border:2px solid #16a34a;border-radius:10px;padding:12px 14px;line-height:1.7;font-size:15px;">'
+      + 'Material: <strong>' + fmtMoney(f.subtotalMateriales) + '</strong> <span style="font-size:12px;">(paneles ' + fmtMoney(f.subtotalPaneles) + ' + extras ' + fmtMoney(f.subtotalExtras) + ')</span><br>'
+      + '<span style="font-size:17px;">Utilidad ' + fmtNum(f.utilidadPct,2) + ' %' + (preset ? ' (preset ' + zwEsc(preset.nombre) + ')' : '') + ': <strong style="color:#15803d;">' + fmtMoney(f.utilidadMonto) + '</strong></span><br>'
+      + 'Material con utilidad: <strong>' + fmtMoney(cobrasMaterial) + '</strong>'
+      + '</div>'
+      + '<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-top:8px;">'
+      + '<svg width="140" height="140" viewBox="0 0 140 140" role="img" aria-label="Gráfica de composición del total">' + arcs
+      + '<text x="70" y="66" text-anchor="middle" font-size="10" fill="#92400e">TOTAL</text>'
+      + '<text x="70" y="82" text-anchor="middle" font-size="12" font-weight="700" fill="#78350f">' + fmtMoney(f.total) + '</text></svg>'
+      + '<div style="flex:1;min-width:240px;"><div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">Conceptos en dinero</div>' + legend + '</div></div>'
+      + '<div style="margin-top:9px;line-height:1.65;font-size:13px;">'
+      + (f.descuentoMonto > 0 ? '− Descuento: <strong>−' + fmtMoney(f.descuentoMonto) + '</strong><br>' : '')
+      + '+ Flete ' + fuenteTxt + ': <strong>' + fmtMoney(f.laborBase) + '</strong><br>'
+      + (f.fleteUtilMonto > 0 ? '+ Utilidad de flete: <strong>' + fmtMoney(f.fleteUtilMonto) + '</strong> · flete en cotización: ' + fmtMoney(f.labor) + '<br>' : '')
+      + (f.iva > 0 ? '+ IVA: <strong>' + fmtMoney(f.iva) + '</strong><br>' : 'Sin IVA<br>')
+      + 'Total cliente: <strong>' + fmtMoney(f.total) + '</strong><br>'
+      + 'La utilidad es el ' + fmtNum(f.utilidadPct,2) + '% del material. El total suma flete e IVA, por eso en la dona se veía menor.<br>'
+      + '<strong>Utilidad total: ' + fmtMoney(neta) + '</strong>'
+      + '</div>';
   }
   const docNum = STATE.docNumbers.cot || 'COT-0000';
   const fechaHoy = new Date().toLocaleDateString('es-MX', { day:'2-digit', month:'long', year:'numeric' });
   const cotDisp = document.getElementById('cotNumDisplay');
   if (cotDisp) cotDisp.textContent = '· ' + docNum;
+  const cotInp = document.getElementById('cotNumInput');
+  if (cotInp && document.activeElement !== cotInp) cotInp.value = docNum;
 
   let lineas = '';
   // Precio cliente = precio de compra con utilidad ya incluida (margen oculto)
@@ -3242,7 +3306,6 @@ function renderCotizacion() {
       <div class="emisor">
         <div class="name">${STATE.emisor.nombre}</div>
         <div class="role">Arquitecto · Sistema MAKROS Novidesa</div>
-        RFC: <strong>${STATE.emisor.rfc}</strong> · Régimen ${STATE.emisor.regimen} · ${REGIMENES[STATE.emisor.regimen]||''}<br>
         ${STATE.emisor.direccion}<br>
         ${STATE.emisor.tel ? 'Tel: ' + STATE.emisor.tel : ''} ${STATE.emisor.mail ? '· ' + STATE.emisor.mail : ''}
       </div>
@@ -3304,7 +3367,7 @@ function renderCotizacion() {
       </div>
     </div>
     <div class="doc-footer">
-      <strong>${STATE.emisor.nombre}</strong> — Arquitecto · RFC ${STATE.emisor.rfc}<br>
+      <strong>${STATE.emisor.nombre}</strong> — Arquitecto<br>
       Documento <strong>${docNum}</strong> · generado el ${fechaHoy} · documento trazable.<br>
       Para emisión de CFDI fiscal solicite los datos de facturación al emisor.
     </div>
@@ -3376,8 +3439,6 @@ function renderPrefactura() {
       <div class="emisor">
         <div class="name">${STATE.emisor.nombre}</div>
         <div class="role">Arquitecto · Sistema MAKROS Novidesa</div>
-        RFC: <strong>${STATE.emisor.rfc}</strong><br>
-        Régimen ${STATE.emisor.regimen} · ${REGIMENES[STATE.emisor.regimen]||''}<br>
         ${STATE.emisor.direccion}<br>
         ${STATE.emisor.tel ? 'Tel: ' + STATE.emisor.tel : ''} ${STATE.emisor.mail ? '· ' + STATE.emisor.mail : ''}
       </div>
@@ -3441,7 +3502,7 @@ function renderPrefactura() {
     </div>
     <div class="doc-footer">
       <div class="nofiscal">DOCUMENTO SIN VALOR FISCAL</div>
-      <strong>${STATE.emisor.nombre}</strong> — RFC ${STATE.emisor.rfc} · Régimen ${STATE.emisor.regimen}<br>
+      <strong>${STATE.emisor.nombre}</strong><br>
       Documento <strong>${docNum}</strong> · trazable. Esta prefactura es un documento previo de control comercial.<br>
       <strong>No sustituye al CFDI</strong>; el comprobante fiscal se emite tras confirmar la operación. Generado el ${fechaHoy}.
     </div>
@@ -3506,10 +3567,12 @@ document.getElementById('btnClearHistory').addEventListener('click', () => {
 });
 
 document.getElementById('printCot').addEventListener('click', () => {
+  if (!validarAntesDeImprimir()) return;
   logEmission('cot');
   setTimeout(() => window.print(), 200);
 });
 document.getElementById('printPre').addEventListener('click', () => {
+  if (!validarAntesDeImprimir()) return;
   logEmission('pre');
   setTimeout(() => window.print(), 200);
 });
@@ -3530,7 +3593,20 @@ document.getElementById('btnToggleView').addEventListener('click', () => {
 function renderDocsOnly() {
   renderCotizacion(); renderPrefactura(); renderNovidesa(); renderExecSummary();
 }
+let _renderAllT = null, _derivedT = null;
+function scheduleRenderAll() { // escribir cantidades no dispara renders en cada tecla
+  clearTimeout(_renderAllT);
+  _renderAllT = setTimeout(() => { try { renderAll(); } catch(e){ console.warn('renderAll:', e); } }, 450);
+}
+function scheduleDerivedRender() { // derivados sin reconstruir inputs de áreas (foco intacto)
+  clearTimeout(_derivedT);
+  _derivedT = setTimeout(() => { try {
+    renderQuant(); renderDiagrams(); renderMinimap(); renderExecSummary();
+    renderCotizacion(); renderPrefactura(); renderNovidesa(); exportDespiece();
+  } catch(e){ console.warn('derivedRender:', e); } }, 450);
+}
 function renderAll() {
+  revisarEspejoEntrante();
   renderPresets(); renderAreas(); renderCustomers();
   renderQuant(); renderDiagrams(); renderMinimap(); renderExecSummary();
   renderCotizacion(); renderPrefactura(); renderNovidesa();
@@ -3569,8 +3645,6 @@ function bindInput(id, target) {
   });
 }
 bindInput('emisorNombre',    v => STATE.emisor.nombre = v);
-bindInput('emisorRFC',       v => STATE.emisor.rfc = v);
-bindInput('emisorRegimen',   v => STATE.emisor.regimen = v);
 bindInput('emisorDireccion', v => STATE.emisor.direccion = v);
 bindInput('emisorTel',       v => STATE.emisor.tel = v);
 bindInput('emisorMail',      v => STATE.emisor.mail = v);
@@ -3585,12 +3659,29 @@ bindInput('entregaDireccion', v => STATE.cliente.entregaDireccion = v);
 bindInput('entregaMunicipio', v => STATE.cliente.entregaMunicipio = v);
 bindInput('entregaEstado',    v => STATE.cliente.entregaEstado = v);
 bindInput('entregaCP',        v => STATE.cliente.entregaCP = v);
-bindInput('utilidadPct',  v => { STATE.config.utilidadPct = v; STATE.activePresetId = null; renderPresets(); });
-bindInput('descuentoPct', v => { STATE.config.descuentoPct = v; if ((Number(v)||0) > 0) STATE.config.descuentoOn = true; syncDescuentoUI(); });
-bindInput('laborCost',    v => STATE.config.laborCost = v);
+bindInput('laborCost',    v => {
+  if (!(Number(v) > 0)) { // borrar no deja el flete en blanco: vuelve el ultimo valido
+    const fc0 = STATE.config.fleteCubicaje;
+    STATE.config.laborCost = (fc0 && Number(fc0.total) > 0) ? Number(fc0.total)
+      : (Number(STATE.config.fleteUltimoValido) || Number(STATE.config.laborCost) || 0);
+    if (fc0 && Number(fc0.total) > 0) STATE.config.fleteModo = 'cubicaje';
+    syncFleteUI(); return;
+  }
+  STATE.config.laborCost = v; STATE.config.fleteUltimoValido = v;
+  if (STATE.config.fleteModo !== 'manual') STATE.config.fleteModo = 'manual';
+  syncFleteUI();
+});
 bindInput('anticipoPct',  v => STATE.config.anticipoPct = v);
 bindInput('vigenciaFecha',v => STATE.config.vigencia = v);
 
+document.getElementById('btnFleteManual').addEventListener('click', () => setFleteModo('manual'));
+document.getElementById('btnFleteCubicaje').addEventListener('click', () => setFleteModo('cubicaje'));
+document.getElementById('cotNumInput').addEventListener('change', e => {
+  const v = e.target.value.trim();
+  if (!v) { e.target.value = STATE.docNumbers.cot || ''; return; }
+  STATE.docNumbers.cot = v;
+  persistLocal(); markDirty(); renderHistory(); renderCotizacion(); renderNovidesa();
+});
 document.getElementById('ivaToggle').addEventListener('click', () => {
   STATE.config.iva = !(STATE.config.iva !== false);
   document.getElementById('ivaToggle').classList.toggle('on', STATE.config.iva);
@@ -3606,8 +3697,6 @@ function syncDescuentoUI() {
   if (t) t.classList.toggle('on', on);
   if (inp) { inp.style.display = on ? '' : 'none'; inp.value = Number(STATE.config.descuentoPct) || 0; }
   if (sign) sign.style.display = on ? '' : 'none';
-  const det = document.getElementById('descuentoPct'); // input avanzado en pestaña General
-  if (det) det.value = Number(STATE.config.descuentoPct) || 0;
 }
 function toggleDescuento() {
   STATE.config.descuentoOn = !STATE.config.descuentoOn;
@@ -3619,17 +3708,110 @@ function setDescuentoPct(v) {
   persistLocal(); markDirty(); renderDocsOnly();
 }
 
+/* ── Flete: enlazado al Cubicaje o manual ignorando cubicaje ── */
+function syncFleteUI() {
+  const inp = document.getElementById('laborCost');
+  const info = document.getElementById('fleteFuenteInfo');
+  const bMan = document.getElementById('btnFleteManual');
+  const bCub = document.getElementById('btnFleteCubicaje');
+  const fc = STATE.config.fleteCubicaje;
+  // Manual en 0/blanco con registro de cubicaje: se re-enlaza solo, nunca queda en 0.
+  if (STATE.config.fleteModo === 'manual' && !(Number(STATE.config.laborCost) > 0)
+      && fc && Number(fc.total) > 0) STATE.config.fleteModo = 'cubicaje';
+  const enlazado = STATE.config.fleteModo !== 'manual' && fc && Number(fc.total) > 0;
+  if (enlazado) { STATE.config.laborCost = Number(fc.total); STATE.config.fleteUltimoValido = Number(fc.total); }
+  if (inp) {
+    inp.value = enlazado ? Number(fc.total)
+      : (STATE.config.fleteModo === 'manual' && Number(STATE.config.laborCost) > 0 ? Number(STATE.config.laborCost) : '');
+    inp.placeholder = enlazado ? '' : 'Pendiente de cubicaje';
+    inp.readOnly = !!enlazado;
+    inp.style.background = enlazado ? '#eff6ff' : '';
+    inp.title = enlazado ? 'Precio enlazado del Cubicaje' : 'Precio manual';
+  }
+  if (info) info.innerHTML = enlazado
+    ? '🚚 <strong>Precio del Cubicaje</strong>: ' + fmtMoney(fc.total)
+      + (fc.viajes ? ' · ' + fc.viajes + ' viajes · ' + Number(fc.piezas||0).toLocaleString('es-MX') + ' piezas' : '')
+      + (fc.peso ? ' · ' + Number(fc.peso).toLocaleString('es-MX') + ' kg' : '')
+      + (fc.util ? ' · ' + fc.util + '% carga' : '')
+      + (fc.volumen ? ' · ' + Number(fc.volumen).toLocaleString('es-MX') + ' m³' : '')
+      + (fc.aviso ? '<br>⚠ <strong>' + fc.aviso + '</strong>' : '')
+      + (fc.sinColocar ? '<br>⚠ <strong>' + fc.sinColocar + ' piezas sin colocar</strong> en los vehículos actuales.' : '')
+      + '<br>Se recalcula solo al modificar piezas, sin entrar al Cubicaje.'
+    : (STATE.config.fleteModo === 'manual'
+      ? '✏ <strong>Precio manual</strong> — ignora el cubicaje.'
+        + (fc && isFinite(Number(fc.total)) ? '<br>Registro del cubicaje: ' + fmtMoney(fc.total) + (fc.viajes ? ' · ' + fc.viajes + ' viajes' : '') : '')
+      : '🚚 <strong>Pendiente de cubicaje</strong>: aún no hay precio real del Cubicaje. No se inventa ninguna cifra.');
+  if (bMan) bMan.style.display = enlazado ? '' : 'none';
+  if (bCub) bCub.style.display = (STATE.config.fleteModo === 'manual' && fc && isFinite(Number(fc.total))) ? '' : 'none';
+}
+function setFleteModo(modo) {
+  if (modo === 'manual' && STATE.config.fleteModo !== 'manual') {
+    const fc = STATE.config.fleteCubicaje;
+    if (fc && isFinite(Number(fc.total))) STATE.config.laborCost = Number(fc.total); // parte del precio del cubicaje
+  }
+  STATE.config.fleteModo = modo;
+  syncFleteUI(); persistLocal(); markDirty(); renderDocsOnly();
+  const inp = document.getElementById('laborCost');
+  if (modo === 'manual' && inp) { inp.focus(); inp.select(); }
+}
+function aplicarFleteCubicaje(payload) {
+  if (!payload || !(Number(payload.total) > 0)) return; // un 0 nunca sobrescribe un precio valido
+  const prev = STATE.config.fleteCubicaje;
+  if (prev && payload.ts && prev.ts && payload.ts < prev.ts) return; // registro viejo no pisa el actual
+  const cambio = !prev || Number(prev.total) !== Number(payload.total)
+    || Number(prev.viajes||0) !== Number(payload.viajes||0)
+    || Number(prev.paneles||0) !== Number(payload.paneles||0)
+    || Number(prev.sinColocar||0) !== Number(payload.sinColocar||0)
+    || Number(prev.volumen||0) !== Number(payload.volumen||0)
+    || String(prev.aviso||'') !== String(payload.aviso||'')
+    || Number(STATE.config.laborCost) !== Number(payload.total);
+  STATE.config.fleteUltimoValido = Number(payload.total);
+  STATE.config.fleteCubicaje = { total: Number(payload.total), viajes: payload.viajes||0,
+    piezas: payload.piezas||0, paneles: payload.paneles||0, peso: payload.peso||0,
+    util: payload.util||0, sinColocar: payload.sinColocar||0,
+    volumen: payload.volumen||0, aviso: payload.aviso||'', ts: payload.ts||Date.now() };
+  if (STATE.config.fleteModo !== 'manual') STATE.config.laborCost = Number(payload.total);
+  syncFleteUI();
+  if (cambio) { persistLocal(); renderDocsOnly(); validarEspejo(); }
+}
+function leerFleteCubicajeLocal() {
+  try { const raw = localStorage.getItem('gamasur_flete'); if (raw) aplicarFleteCubicaje(JSON.parse(raw)); } catch(e){}
+}
+window.addEventListener('storage', e => {
+  if (e.key === 'gamasur_flete' && e.newValue) { try { aplicarFleteCubicaje(JSON.parse(e.newValue)); } catch(err){} }
+  if (e.key === 'gamasur_cubicaje_config' && e.newValue) { try { aplicarCubicajeConfig(JSON.parse(e.newValue)); } catch(err){} }
+  if (e.key === 'gamasur_vehiculos' && e.newValue) { try {
+    const cfg = cubicajeConfig(), v = JSON.parse(e.newValue);
+    ['cam','rem','cop'].forEach(k => { if (v[k]) Object.assign(cfg.veh[k], v[k]); });
+    _fleteCalcSig = ''; recalcularFleteEnVivo();
+  } catch(err){} }
+});
+/* ── Utilidad de flete (suma %, cliente solo ve el resultado) ── */
+function syncFleteUtilUI() {
+  const on = !!STATE.config.fleteUtilOn;
+  const t = document.getElementById('fleteUtilToggle');
+  const inp = document.getElementById('fleteUtilPctInline');
+  const sign = document.getElementById('fleteUtilPctSign');
+  if (t) t.classList.toggle('on', on);
+  if (inp) { inp.style.display = on ? '' : 'none'; if (document.activeElement !== inp) inp.value = Number(STATE.config.fleteUtilPct) || 0; }
+  if (sign) sign.style.display = on ? '' : 'none';
+}
+function toggleFleteUtil() {
+  STATE.config.fleteUtilOn = !STATE.config.fleteUtilOn;
+  syncFleteUtilUI(); persistLocal(); markDirty(); renderDocsOnly();
+}
+function setFleteUtilPct(v) {
+  STATE.config.fleteUtilPct = Math.max(0, Math.min(100, Number(v) || 0));
+  persistLocal(); markDirty(); renderDocsOnly();
+}
+
 function syncInputsFromState() {
   document.getElementById('emisorNombre').value = STATE.emisor.nombre;
-  document.getElementById('emisorRFC').value = STATE.emisor.rfc;
-  document.getElementById('emisorRegimen').value = STATE.emisor.regimen;
   document.getElementById('emisorDireccion').value = STATE.emisor.direccion;
   document.getElementById('emisorTel').value = STATE.emisor.tel;
   document.getElementById('emisorMail').value = STATE.emisor.mail;
   syncClienteInputs();
-  document.getElementById('utilidadPct').value = STATE.config.utilidadPct;
-  document.getElementById('descuentoPct').value = STATE.config.descuentoPct;
-  document.getElementById('laborCost').value = STATE.config.laborCost;
+  syncFleteUI(); syncFleteUtilUI();
   document.getElementById('anticipoPct').value = STATE.config.anticipoPct;
   document.getElementById('vigenciaFecha').value = STATE.config.vigencia;
   document.getElementById('ivaToggle').classList.toggle('on', STATE.config.iva);
@@ -4148,8 +4330,11 @@ window.addEventListener('keydown', e => {
     saveProject(false);
   }
 });
-window.addEventListener('beforeunload', e => {
-  if (isDirty) { e.preventDefault(); e.returnValue = ''; }
+/* Sin ventana al salir: todo se sobrescribe al momento (local + nube).
+   Al ocultar/cerrar solo se fuerza el último guardado. */
+window.addEventListener('pagehide', () => { try { persistLocal(); } catch(e){} });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { try { persistLocal(); } catch(e){} }
 });
 
 /* ============================================================
@@ -4168,10 +4353,11 @@ if (candPreset && (candPreset.utilidad === 30 || candPreset.utilidad === 25)) ca
 const hadasPreset = STATE.presets.find(p => p.nombre === 'Residencial Las Hadas');
 if (hadasPreset && (hadasPreset.utilidad === 25 || hadasPreset.utilidad === 30)) hadasPreset.utilidad = 38;
 
-// Precios: manda el Gestor de Precios (venta sin IVA); sobrescribe lo guardado.
+// Precios: manda el Gestor de Precios (compra sin IVA); sobrescribe lo guardado.
 try {
   const _gd = localStorage.getItem('gamasur_data');
   if (_gd) preciosDesdeGestor(JSON.parse(_gd));
+  else PANEL_TYPES.forEach(p => STATE.prices[p.code] = p.defaultPrice);
 } catch(e) {}
 
 nextId = STATE.areas.length ? Math.max(...STATE.areas.map(a => a.id)) + 1 : 1;
@@ -4201,31 +4387,352 @@ function pushCloud(){
 }
 /* Exporta el despiece (solo paneles M16–M32) para Logística 3D.
    Clave compartida 'gamasur_despiece' (mismo origen) + nodo Firebase gamasur/despiece. */
-var _despT=null, _despPrev='';
+var _despT=null, _despPrev='', _aplicandoEspejo=false;
+function panelesDesdeGroups(groups){
+  const paneles=[];
+  PANEL_TYPES.forEach(p=>{
+    const g=groups[p.code]; if(!g||!g.lengths) return;
+    Array.from(g.lengths.values()).forEach(l=>{
+      const qty=Math.round(l.pzas)||0;
+      if(qty>0) paneles.push({code:p.code, largo:+(+l.longitud).toFixed(2), qty});
+    });
+  });
+  return paneles;
+}
+function totalesPaneles(paneles){
+  const t={}; let pzas=0, ml=0;
+  PANEL_TYPES.forEach(p=>t[p.code]={pzas:0,ml:0,m2:0});
+  (paneles||[]).forEach(it=>{
+    if(!t[it.code]) t[it.code]={pzas:0,ml:0,m2:0};
+    const q=Math.max(0,Math.floor(+it.qty||0)), l=Math.max(0,+it.largo||0);
+    t[it.code].pzas+=q; t[it.code].ml+=l*q; t[it.code].m2+=l*PANEL_WIDTH*q;
+    pzas+=q; ml+=l*q;
+  });
+  Object.values(t).forEach(x=>{x.ml=+x.ml.toFixed(2);x.m2=+x.m2.toFixed(2);});
+  return {porTipo:t, totalPzas:pzas, totalMl:+ml.toFixed(2), totalM2:+(ml*PANEL_WIDTH).toFixed(2)};
+}
+function sigPaneles(paneles){
+  return JSON.stringify((paneles||[]).map(x=>[x.code,(+x.largo).toFixed(2),Math.floor(+x.qty||0)]).sort());
+}
+
+/* ============================================================
+   MOTOR NUMÉRICO DE CUBICAJE (mismo acomodo que Logística 3D)
+   Solo cálculo en número, agrupado por tipo y medida: aquí NO se
+   genera modelo 3D ni motor gráfico; eso solo al abrir Cubicaje 3D.
+   Al modificar piezas se recalculan viajes/volumen/peso/flete en
+   esta misma pantalla. La config (vehiculos,
+   pallets/bolsas y orden de carga) se comparte con el Cubicaje
+   via gamasur_cubicaje_config + Firebase gamasur/cubicajeConfig:
+   lo que se cambie alla recalcula aqui y viceversa.
+   ============================================================ */
+const CUB_BOXES = [
+  {code:'HOLMAK',  dx:1.20, dy:1.10, dz:1.20, peso:200},
+  {code:'ESQ-INT', dx:1.20, dy:1.10, dz:1.20, peso:0},
+  {code:'ESQ-EXT', dx:1.20, dy:1.10, dz:1.20, peso:0},
+  {code:'CONECTOR',dx:1.00, dy:0.25, dz:0.35, peso:0},
+  {code:'MALLA',   dx:1.00, dy:0.25, dz:0.25, peso:4.754},
+];
+const CUB_COSTO = {camSolo:33500, camRem:40500};
+var _cubCfg = null, _fleteCalcT = null, _fleteCalcSig = '';
+function cubicajeConfig(){
+  if (_cubCfg) return _cubCfg;
+  const cfg = { ts:0, est:'L', boxes:{},
+    veh:{ cam:{L:8.40,A:2.50,H:3.00,pesoMax:10000},
+          rem:{L:10.00,A:2.50,H:3.20,pesoMax:12000},
+          cop:{L:2.30,H:1.40} } };
+  try { const v = JSON.parse(localStorage.getItem('gamasur_vehiculos') || 'null');
+    if (v) ['cam','rem','cop'].forEach(k => { if (v[k]) Object.assign(cfg.veh[k], v[k]); }); } catch(e){}
+  try { const c = JSON.parse(localStorage.getItem('gamasur_cubicaje_config') || 'null');
+    if (c) { cfg.ts = c.ts || 0; cfg.est = c.est || 'L'; cfg.boxes = c.boxes || {};
+      if (c.veh) ['cam','rem','cop'].forEach(k => { if (c.veh[k]) Object.assign(cfg.veh[k], c.veh[k]); }); } } catch(e){}
+  _cubCfg = cfg;
+  return cfg;
+}
+function aplicarCubicajeConfig(c){
+  if (!c || typeof c !== 'object') return;
+  const cfg = cubicajeConfig();
+  if ((c.ts || 0) <= (cfg.ts || 0)) return; // eco o version vieja
+  cfg.ts = c.ts || Date.now();
+  if (c.est) cfg.est = c.est;
+  if (c.boxes) cfg.boxes = c.boxes;
+  if (c.veh) ['cam','rem','cop'].forEach(k => { if (c.veh[k]) Object.assign(cfg.veh[k], c.veh[k]); });
+  try { localStorage.setItem('gamasur_cubicaje_config', JSON.stringify(cfg)); } catch(e){}
+  recalcularFleteEnVivo();
+}
+const CUB_MAX_QTY = 1000000000; // tope sano por renglón; arriba se avisa, no se congela
+function cubGroups(paneles, cfg){
+  const map = new Map();
+  const add = g => {
+    const qty = Math.min(CUB_MAX_QTY, Math.max(0, Math.floor(Number(g.qty)) || 0));
+    if (!qty || !(g.dx > 0) || !(g.dy > 0) || !(g.dz > 0)) return;
+    const k = g.code + '|' + g.dx + '|' + g.dy + '|' + g.dz;
+    const prev = map.get(k);
+    if (prev) prev.qty = Math.min(CUB_MAX_QTY, prev.qty + qty);
+    else map.set(k, { ...g, qty });
+  };
+  (paneles || []).forEach(it => {
+    const p = PANEL_TYPES.find(x => x.code === it.code); if (!p) return;
+    const esp = p.espesor / 100, dens = p.densidad || PANEL_DENSITY;
+    add({ code:it.code, kind:'panel', dx:Number(it.largo)||0, dy:esp, dz:PANEL_WIDTH,
+          peso:(Number(it.largo)||0) * PANEL_WIDTH * esp * dens, qty:it.qty });
+  });
+  CUB_BOXES.forEach(b => add({ code:b.code, kind:'box', dx:b.dx, dy:b.dy, dz:b.dz,
+    peso:b.peso, qty:(cfg.boxes || {})[b.code] }));
+  return Array.from(map.values());
+}
+/* Acomodo agrupado por capas: cada grupo idéntico se coloca por capa
+   completa sobre el heightmap (misma búsqueda de base mínima que el
+   acomodo pieza por pieza), sin expandir cantidades. El costo depende
+   de tipos/medidas y capas, no de cuántos ceros tenga la cantidad. */
+function cubPackGrupos(groups, jaula, pesoMax, withCopete, cfg){
+  const {L,A,H} = jaula;
+  const EPS=.004, CELL=.10;
+  const Lcop = withCopete ? cfg.veh.cop.L : 0;
+  const Hcop = cfg.veh.cop.H;
+  const totL = L + Lcop;
+  const nx = Math.max(1, Math.round(totL/CELL));
+  const nz = Math.max(1, Math.round(A/CELL));
+  const xCop = Math.round(L/CELL);
+  const shelf = Math.max(0, H-Hcop);
+  const hmap = new Float32Array(nx*nz);
+  if (withCopete) for (let iz=0; iz<nz; iz++) for (let ix=xCop; ix<nx; ix++) hmap[iz*nx+ix] = shelf;
+  const Hbuf = new Float32Array(nx*nz), Wbuf = new Float32Array(nx*nz);
+  const dqX = new Int32Array(nx), dqZ = new Int32Array(nz);
+  const occ = new Uint8Array(nx*nz);
+  const placed = [], rest = [];
+  let pesoAcum = 0, placedCount = 0, volUtil = 0;
+  for (const g of groups){
+    let qty = g.qty;
+    const fdx = Math.max(1, Math.ceil(g.dx/CELL - 1e-6));
+    const fdz = Math.max(1, Math.ceil(g.dz/CELL - 1e-6));
+    while (qty > 0){
+      if (fdx > nx || fdz > nz) break;
+      if (g.peso > 0 && pesoAcum + g.peso > pesoMax + 1e-6) break;
+      const lastX = nx-fdx, lastZ = nz-fdz;
+      for (let z=0; z<nz; z++){ const ro=z*nx; let head=0, tail=0;
+        for (let x=0; x<nx; x++){ const v=hmap[ro+x];
+          while (tail>head && hmap[ro+dqX[tail-1]]<=v) tail--;
+          dqX[tail++]=x; while (dqX[head]<=x-fdx) head++;
+          if (x>=fdx-1) Hbuf[ro+x-fdx+1]=hmap[ro+dqX[head]]; } }
+      for (let ix=0; ix<=lastX; ix++){ let head=0, tail=0;
+        for (let z=0; z<nz; z++){ const v=Hbuf[z*nx+ix];
+          while (tail>head && Hbuf[dqZ[tail-1]*nx+ix]<=v) tail--;
+          dqZ[tail++]=z; while (dqZ[head]<=z-fdz) head++;
+          if (z>=fdz-1) Wbuf[(z-fdz+1)*nx+ix]=Hbuf[dqZ[head]*nx+ix]; } }
+      let minBase = Infinity;
+      for (let iz=0; iz<=lastZ; iz++) for (let ix=0; ix<=lastX; ix++){
+        const base = Wbuf[iz*nx+ix];
+        if (base + g.dy <= H+EPS && base < minBase) minBase = base;
+      }
+      if (!isFinite(minBase)) break;
+      occ.fill(0);
+      const sel = [];
+      for (let iz=0; iz<=lastZ && sel.length<qty; iz++)
+        for (let ix=0; ix<=lastX && sel.length<qty; ix++){
+          if (Math.abs(Wbuf[iz*nx+ix]-minBase) > 1e-6) continue;
+          if (g.peso > 0 && pesoAcum + (sel.length+1)*g.peso > pesoMax + 1e-6) break;
+          let free = true;
+          for (let zz=iz; zz<iz+fdz && free; zz++)
+            for (let xx=ix; xx<ix+fdx; xx++) if (occ[zz*nx+xx]) { free=false; break; }
+          if (!free) continue;
+          for (let zz=iz; zz<iz+fdz; zz++)
+            for (let xx=ix; xx<ix+fdx; xx++) occ[zz*nx+xx]=1;
+          sel.push({bx:ix, bz:iz});
+        }
+      if (!sel.length) break;
+      const nt = minBase + g.dy;
+      for (const c of sel){
+        placed.push({ it:g, qty:1, x:c.bx*CELL, y:minBase, z:c.bz*CELL });
+        for (let zz=c.bz; zz<c.bz+fdz; zz++)
+          for (let xx=c.bx; xx<c.bx+fdx; xx++) hmap[zz*nx+xx]=nt;
+      }
+      pesoAcum += sel.length * g.peso;
+      volUtil += sel.length * g.dx * g.dy * g.dz;
+      placedCount += sel.length;
+      qty -= sel.length;
+    }
+    if (qty > 0) rest.push({ ...g, qty });
+  }
+  const volTotal = L*A*H + (withCopete ? Lcop*A*Hcop : 0);
+  return { placed, placedCount, noPlaced:rest, pesoTotal:pesoAcum,
+           volumen:volUtil, util: volTotal ? volUtil/volTotal : 0 };
+}
+function calcularCubicaje(paneles, cfg){
+  let rest = cubGroups(paneles, cfg);
+  const totalItems = rest.reduce((s,g) => s+g.qty, 0);
+  if (!totalItems) return null;
+  if (cfg.est === 'G') rest.sort((x,y) => y.dy-x.dy || y.dx-x.dx);
+  else if (cfg.est === 'D') rest.sort((x,y) => x.dy-y.dy || y.dx-x.dx);
+  else rest.sort((x,y) => y.dx-x.dx || y.dy-x.dy);
+  const volumen = rest.reduce((s,g) => s + g.qty*g.dx*g.dy*g.dz, 0);
+  const panelCount = (paneles || []).reduce((s,x) => s + Math.min(CUB_MAX_QTY, Math.max(0, Math.floor(+x.qty)||0)), 0);
+  let total=0, viajes=0, piezas=0, peso=0, utilSum=0, vehiculos=0, guard=0;
+  // Etapas: un par camión+remolque representativo se repite por fórmula
+  // las veces que alcance el grupo que primero se agota. Sin expandir.
+  while (rest.length && guard++ < 10000){
+    const rC = cubPackGrupos(rest, cfg.veh.cam, cfg.veh.cam.pesoMax, true, cfg);
+    const rR = rC.noPlaced.length
+      ? cubPackGrupos(rC.noPlaced, cfg.veh.rem, cfg.veh.rem.pesoMax, false, cfg) : null;
+    const cons = new Map();
+    [rC, rR].forEach(r => { if (r) r.placed.forEach(pl => {
+      const k = pl.it.code+'|'+pl.it.dx+'|'+pl.it.dy+'|'+pl.it.dz;
+      cons.set(k, (cons.get(k)||0) + pl.qty); }); });
+    if (!cons.size) break;
+    let reps = Infinity;
+    for (const g of rest){
+      const c = cons.get(g.code+'|'+g.dx+'|'+g.dy+'|'+g.dz) || 0;
+      if (c > 0) reps = Math.min(reps, Math.floor(g.qty/c));
+    }
+    if (!isFinite(reps) || reps < 1) reps = 1;
+    const hasCam = rC.placedCount > 0, hasRem = !!(rR && rR.placedCount > 0);
+    total += reps * ((hasCam && hasRem) ? CUB_COSTO.camRem
+      : hasCam ? CUB_COSTO.camSolo : (CUB_COSTO.camRem - CUB_COSTO.camSolo));
+    viajes += reps;
+    piezas += reps * (rC.placedCount + (rR ? rR.placedCount : 0));
+    peso += reps * (rC.pesoTotal + (rR ? rR.pesoTotal : 0));
+    utilSum += reps * ((hasCam ? rC.util : 0) + (hasRem ? rR.util : 0));
+    vehiculos += reps * ((hasCam ? 1 : 0) + (hasRem ? 1 : 0));
+    rest = rest.map(g => ({ ...g,
+      qty: g.qty - reps*(cons.get(g.code+'|'+g.dx+'|'+g.dy+'|'+g.dz)||0) }))
+      .filter(g => g.qty > 0);
+  }
+  return { total, viajes, piezas, paneles:panelCount,
+    peso: Math.round(peso), volumen: Math.round(volumen*100)/100,
+    util: vehiculos ? Math.round(utilSum/vehiculos*100) : 0,
+    sinColocar: rest.reduce((s,g) => s+g.qty, 0),
+    aviso: panelCount > 1000000
+      ? 'Cantidad muy grande (' + panelCount.toLocaleString('es-MX') + ' paneles): revisa que no sobren ceros. El cálculo es numérico agrupado.'
+      : '' };
+}
+/* Recalcula el flete numérico (debounce para no trabar la escritura
+   ni recalcular en cada tecla) y lo publica igual que el Cubicaje.
+   En modo manual solo
+   actualiza el registro del cubicaje, nunca pisa el precio manual. */
+function recalcularFleteEnVivo(){
+  clearTimeout(_fleteCalcT);
+  _fleteCalcT = setTimeout(() => {
+    try {
+      const paneles = panelesDesdeGroups(aggregateAll());
+      const cfg = cubicajeConfig();
+      const sig = sigPaneles(paneles) + '|' + JSON.stringify(cfg);
+      if (sig === _fleteCalcSig) return;
+      const r = calcularCubicaje(paneles, cfg);
+      if (!r || !(r.total > 0)) return; // sin piezas no se inventa ni se borra el flete
+      _fleteCalcSig = sig;
+      const payload = { ts: Date.now(), source:'cuantificador', sig, ...r };
+      try { localStorage.setItem('gamasur_flete', JSON.stringify(payload)); } catch(e){}
+      if (typeof fireDb !== 'undefined' && fireDb && !applyingRemote)
+        fireDb.ref('gamasur/flete').set(payload).catch(() => {});
+      aplicarFleteCubicaje(payload);
+    } catch(e){ console.warn('recalcularFleteEnVivo:', e); }
+  }, 600);
+}
+
 function exportDespiece(){
   try{
-    const groups = aggregateAll();
-    const paneles = [];
-    PANEL_TYPES.forEach(p=>{
-      const g = groups[p.code]; if(!g || !g.lengths) return;
-      Array.from(g.lengths.values()).forEach(l=>{
-        const qty = Math.round(l.pzas)||0;
-        if(qty>0) paneles.push({ code:p.code, largo:+(+l.longitud).toFixed(2), qty });
-      });
-    });
-    const payload = { ts: Date.now(), source:'cuantificador', paneles };
-    const json = JSON.stringify(payload);
-    // Evita escrituras redundantes (mismo contenido) — ignora el ts al comparar
-    const sig = JSON.stringify(paneles);
-    if(sig === _despPrev) return;
-    _despPrev = sig;
-    try{ localStorage.setItem('gamasur_despiece', json); }catch(e){}
+    if(_aplicandoEspejo) return;
+    const paneles=panelesDesdeGroups(aggregateAll());
+    const sig=sigPaneles(paneles);
+    if(sig===_despPrev) { recalcularFleteEnVivo(); validarEspejo(); return; }
+    _despPrev=sig;
+    const payload={ts:Date.now(), source:'cuantificador', paneles, totales:totalesPaneles(paneles)};
+    STATE.config.espejoTs=payload.ts;
+    try{ localStorage.setItem('gamasur_despiece', JSON.stringify(payload)); }catch(e){}
     if(fireDb && !applyingRemote){
       clearTimeout(_despT);
-      _despT=setTimeout(()=>{ fireDb.ref('gamasur/despiece').set(payload).catch(()=>{}); }, 700);
+      _despT=setTimeout(()=>{ fireDb.ref('gamasur/despiece').set(payload).catch(()=>{}); },700);
     }
-  }catch(e){ console.warn('exportDespiece:', e); }
+    recalcularFleteEnVivo();
+    validarEspejo();
+  }catch(e){ console.warn('exportDespiece:',e); }
 }
+/* ESPEJO: lo que se edite en Cubicaje aparece aqui. Si el cubicaje trae mas
+   que las areas (ej. M18 nuevo), entra como tabla manual sin tocar areas.
+   Si trae menos que las areas, sobrescribe todo: ningun panel oculto. */
+function aplicarEspejoCubicaje(payload){
+  if(!payload || payload.source!=='cubicaje' || !Array.isArray(payload.paneles)) return false;
+  if((payload.ts||0) <= (STATE.config.espejoTs||0)) return false;
+  const entrante=payload.paneles.filter(x=>x&&PANEL_TYPES.some(p=>p.code===x.code)&&Math.floor(+x.qty)>0);
+  if(sigPaneles(entrante)===sigPaneles(panelesDesdeGroups(aggregateAll()))){
+    STATE.config.espejoTs=payload.ts; _despPrev=sigPaneles(entrante); validarEspejo(); return false;
+  }
+  const areasAgg={};
+  STATE.areas.forEach(a=>{ const r=computeArea(a); if(r&&r.panelType){
+    const k=r.panelType.code+'|'+r.longitudPanel.toFixed(2);
+    areasAgg[k]=(areasAgg[k]||0)+r.paneles; }});
+  let sobrescribe=false;
+  const manual={}; PANEL_TYPES.forEach(p=>manual[p.code]=[]);
+  entrante.forEach(it=>{
+    const k=it.code+'|'+(+it.largo).toFixed(2);
+    const resto=Math.floor(+it.qty)-(areasAgg[k]||0);
+    if(resto<0) sobrescribe=true;
+    else if(resto>0) manual[it.code].push({largo:+it.largo, qty:resto});
+  });
+  Object.keys(areasAgg).forEach(k=>{
+    if(!entrante.some(it=>(it.code+'|'+(+it.largo).toFixed(2))===k)) sobrescribe=true;
+  });
+  _aplicandoEspejo=true;
+  if(sobrescribe){
+    STATE.areas=[];
+    PANEL_TYPES.forEach(p=>manual[p.code]=[]);
+    entrante.forEach(it=>manual[it.code].push({largo:+it.largo, qty:Math.floor(+it.qty)}));
+  }
+  PANEL_TYPES.forEach(p=>{ if(!manual[p.code].length) manual[p.code]=[{largo:MANUAL_DEFL[p.code]||3,qty:0}]; });
+  STATE.manualPaneles=manual;
+  STATE.config.espejoTs=payload.ts;
+  _despPrev=sigPaneles(entrante);
+  persistLocal(); markDirty();
+  renderManualPaneles(); renderAreas();
+  _aplicandoEspejo=false;
+  renderAll();
+  showToast('Espejo aplicado desde Cubicaje: '+totalesPaneles(entrante).totalPzas+' piezas en todo','success');
+  return true;
+}
+function revisarEspejoEntrante(){
+  if(_aplicandoEspejo) return;
+  try{ const raw=localStorage.getItem('gamasur_despiece');
+    if(raw) aplicarEspejoCubicaje(JSON.parse(raw)); }catch(e){}
+}
+function validarEspejo(){
+  const b=document.getElementById('espejoBanner'); if(!b) return true;
+  const paneles=panelesDesdeGroups(aggregateAll());
+  const t=totalesPaneles(paneles);
+  let payload=null;
+  try{ payload=JSON.parse(localStorage.getItem('gamasur_despiece')||'null'); }catch(e){}
+  const f=computeFinancials();
+  const dif=[];
+  if(payload && Array.isArray(payload.paneles) && sigPaneles(payload.paneles)!==sigPaneles(paneles))
+    dif.push('despiece guardado difiere del cuantificador');
+  if(t.totalPzas>0 && !(f.laborBase>0)) dif.push('flete en $0 con paneles cargados');
+  const _fc=STATE.config.fleteCubicaje;
+  if(_fc && _fc.paneles && _fc.paneles!==t.totalPzas) dif.push('flete calculado con '+_fc.paneles+' paneles y hay '+t.totalPzas);
+  if(_fc && _fc.sinColocar>0) dif.push(_fc.sinColocar+' piezas sin colocar en vehiculos');
+  const porTipo=PANEL_TYPES.filter(p=>t.porTipo[p.code].pzas>0)
+    .map(p=>p.code+' '+t.porTipo[p.code].pzas+'pz/'+t.porTipo[p.code].ml.toFixed(2)+'ml').join(' · ')||'sin paneles';
+  const hora=STATE.config.espejoTs?new Date(STATE.config.espejoTs).toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
+  b.style.display='block';
+  if(dif.length){
+    b.style.background='#fef2f2'; b.style.border='2px solid #dc2626'; b.style.color='#7f1d1d';
+    b.innerHTML='⛔ <strong>ANTIFALLO:</strong> '+dif.join(' · ')+'. No cotices hasta sincronizar. Espejo: '+porTipo;
+    return false;
+  }
+  b.style.background='#f0fdf4'; b.style.border='1px solid #16a34a'; b.style.color='#14532d';
+  b.innerHTML='✅ <strong>Espejo sincronizado</strong> Cuantificador = Despiece = Cubicaje · '+t.totalPzas+' piezas · '
+    +t.totalMl.toFixed(2)+' ml · '+t.totalM2.toFixed(2)+' m² · '+porTipo+' · flete '+fmtMoney(f.laborBase)
+    +' ('+f.fleteFuente+') · última sincronización '+hora;
+  return true;
+}
+function validarAntesDeImprimir(){
+  revisarEspejoEntrante();
+  if(validarEspejo()) return true;
+  return confirm('⛔ ANTIFALLO: hay diferencias entre Cuantificador, Despiece y Cubicaje, o el flete está en $0.\n\n¿Imprimir de todos modos bajo tu responsabilidad?');
+}
+function imprimirSeguro(){ if(validarAntesDeImprimir()) window.print(); }
+window.addEventListener('storage', e=>{
+  if(e.key==='gamasur_despiece' && e.newValue){
+    try{ aplicarEspejoCubicaje(JSON.parse(e.newValue)); }catch(err){}
+  }
+});
 function applyGlobalLogo(v){ if(!v) return; const img=document.getElementById('brandLogo'); if(img) img.src=v; }
 function loadLogoLocal(){
   try{ var v=localStorage.getItem(LOGO_KEY); if(v){ var i=document.getElementById('globalLogoImg'); if(i){ i.src=v; i.style.display=''; } } }catch(e){}
@@ -4236,9 +4743,13 @@ function initFirebase(){
     if(!firebase.apps.length) firebase.initializeApp(FB);
     fireDb=firebase.database();
     fireDb.ref('.info/connected').on('value', s=> setSync(s.val()?'on':'off'));
+    let remoteDbTs=0, appliedDbTs=parseInt(localStorage.getItem('gamasur_db_ts')||'0',10)||0;
+    fireDb.ref('gamasur/db_ts').on('value', s=>{ remoteDbTs=parseInt(s.val()||'0',10)||0; });
     fireDb.ref('gamasur/db').on('value', snap=>{
       const v=snap.val();
+      if(remoteDbTs && appliedDbTs && remoteDbTs<=appliedDbTs) return;
       if(v && preciosDesdeGestor(v)){
+        if(remoteDbTs>appliedDbTs){ appliedDbTs=remoteDbTs; try{ localStorage.setItem('gamasur_db_ts', String(appliedDbTs)); }catch(e){} }
         try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(STATE)); }catch(e){}
         renderPrices(); renderAll();
       }
@@ -4246,7 +4757,7 @@ function initFirebase(){
     fireDb.ref('gamasur/cuantificador').on('value', snap=>{
       const v=snap.val();
       if(!v || typeof v!=='object') return;
-      if((v._ts||0) && (STATE._ts||0) && v._ts <= STATE._ts) return; // ya tenemos la última
+      if(((v._ts||0) < (STATE._ts||0)) || ((v._ts||0) === (STATE._ts||0) && (v._ts||0) > 0)) return; // ya tenemos la última
       applyingRemote=true;
       Object.assign(STATE, v);
       try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(STATE)); }catch(e){}
@@ -4255,13 +4766,25 @@ function initFirebase(){
       applyingRemote=false;
     });
     fireDb.ref('gamasur/logo').on('value', snap=>{ const v=snap.val(); if(!v) return; try{ localStorage.setItem(LOGO_KEY,v); }catch(e){} applyGlobalLogo(v); });
+    fireDb.ref('gamasur/flete').on('value', snap=>{ const v=snap.val(); if(v) aplicarFleteCubicaje(v); });
+    fireDb.ref('gamasur/cubicajeConfig').on('value', snap=>{ const v=snap.val(); if(v) aplicarCubicajeConfig(v); });
+    fireDb.ref('gamasur/despiece').on('value', snap=>{ const v=snap.val(); if(v) aplicarEspejoCubicaje(v); });
     // Sube lo local si la nube está vacía
     fireDb.ref('gamasur/cuantificador').once('value').then(s=>{ if(!s.val()){ fireDb.ref('gamasur/cuantificador').set(STATE).catch(()=>{}); } });
   }catch(e){ console.warn('Firebase init:', e); }
 }
 // Logo global tiene prioridad sobre el LOGO_B64 embebido
 try{ const _gl=localStorage.getItem(LOGO_KEY); if(_gl) applyGlobalLogo(_gl); }catch(e){}
+leerFleteCubicajeLocal();
 initFirebase();
+function leerFleteRemoto(){
+  fetch(FB.databaseURL + '/gamasur/flete.json', { cache:'no-store' })
+    .then(r => r.ok ? r.json() : null)
+    .then(v => { if (v) aplicarFleteCubicaje(v); })
+    .catch(()=>{});
+}
+leerFleteRemoto();
+setInterval(() => { leerFleteCubicajeLocal(); leerFleteRemoto(); }, 5000);
 
 if (!('showSaveFilePicker' in window)) {
   document.getElementById('btnSave').textContent = '⬇ Exportar JSON'; // File System Access API no disponible en este navegador
@@ -4272,7 +4795,7 @@ if (!('showSaveFilePicker' in window)) {
 
 </script>
 <script type="application/json" id="gs-notas">
-{"version":"v9","ultimoCambio":"2026-12-18 · Sobrescribir no clonar: importar tabla resetea todos los paneles y extras; precios solo visibles desde Gestor (venta sin IVA) con % de preset encima; utilidad interna en Cotización no imprimible; vigencia nunca vencida; merge de estado y sello _ts","historial":["v9 2026-12-18 sobrescribir/importar reset, precios Gestor, utilidad interna","v8 tabla ZWCAD/Excel, sync Firebase, despiece a Logística 3D"],"ordenes":"No cambiar diseño de formatos/PDF. Datos registrados sagrados. Importar sobrescribe paneles. Precios se editan solo en Gestor. Utilidad interna nunca en PDF.","arquitectura":"HTML único; STATE en localStorage cuantif_makros_v8 + Firebase gamasur/cuantificador; despiece gamasur_despiece + gamasur/despiece; precios gamasur_data + gamasur/db","pendientes":["Login antes de uso público real","Resumen Ejecutivo Modo Tabla ya incluido en aggregateAll"],"riesgos":["Firebase sin login: quien tenga el link ve/edita","Áreas y tabla manual se suman: importar resetea ambas"]}
+{"version":"v18","ultimoCambio":"2026-12-18 · PRECIO COMPRA SIN IVA: precios de paneles enlazados al Gestor columna compra sin IVA, utilidad preset sobre ese costo. Antes RESUMEN INTERNO CLARO PARA EL JEFE: dona sin porcentajes, todos los conceptos en dinero, unico % es Utilidad del preset; linea simple: utilidad es % del material, total suma flete e IVA y por eso en la dona se veia menor. Antes RESUMEN INTERNO: solo Utilidad en dinero y % del preset, sin explicaciones. Antes CÁLCULO NUMÉRICO AGRUPADO: Cuantificador ya no expande piezas ni genera 3D; viajes/volumen/peso/flete por grupos y etapas, debounce al escribir, tope sano con aviso. Antes FLETE EN VIVO: motor de cubicaje embebido, modificar piezas recalcula viajes/volumen/peso/flete en la misma pantalla sin entrar al 3D; config vehiculos/pallets/orden compartida con Cubicaje; sin ventana al salir, autoguardado al momento. Antes: Presets aplican al tocar tarjeta/botón; flete real se lee solo al abrir y cada 5 s sin entrar al 3D; sin precios semilla/prueba, pendiente de cubicaje si no hay real. Antes ESPEJO antifallo cuantificador=despiece=cubicaje (M18 editable en cubicaje regresa como tabla manual, sobrescribe si trae menos); flete jamas en blanco/0, manual en 0 se re-enlaza; banner de validacion por tipo y bloqueo de impresion con diferencias. Antes: Flete enlazado del Cubicaje (gamasur_flete + Firebase gamasur/flete) o manual ignorando cubicaje; utilidad de flete % que suma, cliente solo ve resultado; dona interna material/utilidad/flete/IVA/descuento; numero de cotizacion editable; RFC/RESICO emisor fuera de documentos; sin ajuste manual en General. Sobrescribir no clonar: importar tabla resetea todos los paneles y extras; precios solo visibles desde Gestor (compra sin IVA) con % de preset encima; utilidad interna en Cotización no imprimible; vigencia nunca vencida; merge de estado y sello _ts","historial":["v9 2026-12-18 sobrescribir/importar reset, precios Gestor, utilidad interna","v8 tabla ZWCAD/Excel, sync Firebase, despiece a Logística 3D"],"ordenes":"No cambiar diseño de formatos/PDF. Datos registrados sagrados. Importar sobrescribe paneles. Precios se editan solo en Gestor. Utilidad interna nunca en PDF.","arquitectura":"HTML único; STATE en localStorage cuantif_makros_v8 + Firebase gamasur/cuantificador; despiece gamasur_despiece + gamasur/despiece; precios gamasur_data + gamasur/db","pendientes":["Login antes de uso público real","Resumen Ejecutivo Modo Tabla ya incluido en aggregateAll"],"riesgos":["Firebase sin login: quien tenga el link ve/edita","Áreas y tabla manual se suman: importar resetea ambas"]}
 </script>
 </body>
 </html>

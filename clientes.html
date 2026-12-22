@@ -175,6 +175,7 @@ function save(){
 /* ── FIREBASE — sync de clientes + logo en todos los dispositivos ── */
 const FB = { apiKey:"AIzaSyB0txTXmZEvYQX-uKvnJ6SVnP-yfeyhfBc", databaseURL:"https://launcher-gama-sur-default-rtdb.firebaseio.com" };
 let fireDb=null, applyingRemote=false;
+let clientsTs=parseInt(localStorage.getItem('gamasur_clients_ts')||'0',10)||0, remoteClientsTs=0;
 function setSync(s){ const p=document.getElementById('syncPill'); if(!p) return; p.textContent=(s==='on'?'● Sincronizado':s==='syncing'?'● Guardando…':'● Local'); p.style.color=(s==='on'?'#16A34A':s==='syncing'?'#D97706':'#7A8FA6'); }
 function initFirebase(){
   if(typeof firebase==='undefined') return;
@@ -182,8 +183,11 @@ function initFirebase(){
     if(!firebase.apps.length) firebase.initializeApp(FB);
     fireDb=firebase.database();
     fireDb.ref('.info/connected').on('value', s=> setSync(s.val()?'on':'off'));
+    fireDb.ref('gamasur/clients_ts').on('value', s=>{ remoteClientsTs=parseInt(s.val()||'0',10)||0; });
     fireDb.ref('gamasur/clients').on('value', snap=>{
       const v=snap.val(); if(!Array.isArray(v)) return;
+      if(remoteClientsTs && clientsTs && remoteClientsTs<=clientsTs) return;
+      if(remoteClientsTs>clientsTs){ clientsTs=remoteClientsTs; try{ localStorage.setItem('gamasur_clients_ts', String(clientsTs)); }catch(e){} }
       applyingRemote=true;
       clients=v;
       try{ localStorage.setItem(CLIENTS_KEY, JSON.stringify(clients)); }catch(e){}
@@ -202,6 +206,8 @@ function initFirebase(){
 function pushCloud(){
   if(!fireDb || applyingRemote) return;
   setSync('syncing');
+  clientsTs=Date.now(); try{ localStorage.setItem('gamasur_clients_ts', String(clientsTs)); }catch(e){}
+  fireDb.ref('gamasur/clients_ts').set(clientsTs);
   fireDb.ref('gamasur/clients').set(clients).then(()=>setSync('on')).catch(()=>setSync('off'));
 }
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
