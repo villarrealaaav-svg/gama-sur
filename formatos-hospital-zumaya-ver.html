@@ -1,1 +1,181 @@
-<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hospital Zumaya · Solo lectura</title><meta http-equiv="refresh" content="0;url=formatos-hospital-zumaya.html?modo=ver"><script>location.replace('formatos-hospital-zumaya.html?modo=ver')</script></head><body><p>Abriendo Hospital Zumaya… <a href="formatos-hospital-zumaya.html?modo=ver">Entrar</a></p></body></html>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hospital Zumaya · Solo lectura</title>
+<style>
+:root{color-scheme:light;
+--bg:#ffffff;--card:#ffffff;--ink:#0f1216;--soft:#3d434c;
+--line:#b9c1cc;--azul:#0a63aa;--cielo:#5bb8e6;--slab:#2f3239;--tint:#e3eef8;--field:#ffffff}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow-x:clip}
+:focus-visible{outline:3px solid var(--cielo);outline-offset:2px}
+.top{position:sticky;top:0;z-index:20;background:var(--slab);color:#fff;display:flex;align-items:center;gap:12px;padding:10px max(4vw,14px);overflow:hidden}
+.top::after{content:"";position:absolute;right:-60px;top:-70px;width:200px;height:170px;border-radius:50%;background:radial-gradient(closest-side,#3aa0dd,#5bb8e655 60%,transparent);pointer-events:none}
+.top img{width:38px;height:38px;background:#fff;border-radius:9px;padding:3px}
+.marca{line-height:1.15;flex:1}.marca b{display:block;font-size:15px}.marca span{font-size:12px;opacity:.75;font-style:italic}
+.chip{position:relative;z-index:1;border:1px solid #ffffff40;background:#ffffff14;color:#fff;border-radius:22px;padding:8px 14px;min-height:40px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip.sync{cursor:default;font-size:12px;padding:8px 10px;max-width:46vw}
+main{max-width:1180px;margin:0 auto;padding:18px max(4vw,14px)}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.08;margin:6px 0 4px;text-wrap:balance}
+h2{font-size:19px;margin:0 0 12px}
+.sub{color:var(--soft);margin:0 0 18px;font-size:15px}
+.aviso{background:#fff4d6;color:#5b4300;border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px}
+.cod{position:relative;display:inline-grid;place-items:center;min-width:44px;height:28px;padding:0 8px;border-radius:14px;background:var(--slab);color:#fff;font-weight:700;font-size:12px;letter-spacing:.02em}
+.hist{list-style:none;margin:0;padding:0;background:var(--card);border:1.5px solid var(--line);border-radius:16px;overflow:hidden}
+.hist li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
+.hist li:first-child{border-top:0}
+.hist .t{font-weight:700}
+.hist .m{color:var(--soft);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vacio{padding:28px 18px;text-align:center;color:var(--soft)}
+.cargando{padding:40px 0;text-align:center;color:var(--soft)}
+details.carp{background:var(--card);border:1.5px solid var(--line);border-radius:16px;margin-bottom:12px;overflow:hidden}
+details.carp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 14px;min-height:56px}
+details.carp>summary::-webkit-details-marker{display:none}
+details.carp>summary::after{content:"▾";margin-left:auto;color:var(--soft);transition:transform .15s}
+details.carp:not([open])>summary::after{transform:rotate(-90deg)}
+details.carp .ct b{display:block}
+details.carp .ct small{color:var(--soft);font-size:13px}
+details.carp .hist{border:0;border-radius:0;border-top:1px solid var(--line)}
+details.carp .vacio{border-top:1px solid var(--line);padding:16px}
+@media(max-width:440px){.marca span{display:none}.marca b{font-size:14px}}
+@media(max-width:600px){.hist li{grid-template-columns:minmax(0,1fr)}.hist li .cod{display:none}}
+@media(max-width:767px){main{padding:14px 12px}.top{gap:8px;padding:10px 12px}.chip{padding:8px 10px;font-size:13px}.chip.sync{max-width:34vw}}
+@media(min-width:1100px){main{max-width:1280px}}
+@media(min-width:1600px){body{font-size:18px}main{max-width:1500px}h1{font-size:42px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="application/json" id="gs-notas">
+{
+  "version": "1.0.0",
+  "ultimo_cambio": "2026-12-22: el visor deja de redirigir al editor (?modo=ver) y se vuelve página propia de solo lectura: muestra únicamente el historial por semana, sin tarjetas de captura, sin formularios y sin botones de edición. La vista de residente se eliminó por orden de Alejandro; quedan solo dos versiones: editor y visor.",
+  "arquitectura": "Página independiente de solo lectura. Lee (GET/EventSource, jamás escribe) el mismo nodo Firebase RTDB gamasur/hospitalZumaya/docs que usa el editor, y agrupa los registros por semana igual que el historial del editor. Semana calculada desde el lunes 2026-09-21 (semana 1, lun-sáb).",
+  "ordenes": ["solo lectura siempre", "sin tarjetas donde se captura ni botones de edición", "no tocar el editor formatos-hospital-zumaya.html", "diseño azul Gama Sur"],
+  "pendientes": [],
+  "riesgos": ["Quien tenga el enlace ve el historial completo: es un enlace de consulta para el hospital, sin datos de captura."]
+}
+</script>
+</head>
+<body>
+<header class="top">
+  <img src="icon.svg" alt="GAMA SUR">
+  <div class="marca"><b>GAMA SUR</b><span>Hospital Zumaya · historial por semana · solo lectura</span></div>
+  <span class="chip sync" id="syncEstado" role="status">Sincronizando…</span>
+</header>
+<main id="app"><div class="cargando">Cargando formatos…</div></main>
+<script>
+/* Visor de solo lectura para Hospital Zumaya.
+   Lee el mismo origen de datos del editor (Firebase RTDB, nodo
+   gamasur/hospitalZumaya/docs) y muestra únicamente el historial
+   de formatos agrupado por semana. Nunca escribe datos. */
+(() => {
+  const REMOTO = 'https://launcher-gama-sur-default-rtdb.firebaseio.com/gamasur/hospitalZumaya/docs';
+  const OBRA_INICIO = '2026-09-21'; /* lunes semana 1, lun-sáb */
+  const FMT = {
+    PS: { n: 'Proyección semanal', f: 3 }, RA: { n: 'Nómina', f: 3 },
+    EM: { n: 'Especificación de materiales', f: 3 }, HE: { n: 'Herramienta y equipo', f: 3 },
+    AS: { n: 'Resultado de proyección', f: 3 }, RF: { n: 'Reporte fotográfico', f: 2 },
+    REQ: { n: 'Requisición de materiales', f: 3 }, RT: { n: 'Recomendaciones técnicas', f: 3 },
+    NT: { n: 'Notas', f: 0 }, REP: { n: 'Reporte de obra', f: 3 }
+  };
+  const ORDEN = ['PS', 'RA', 'EM', 'HE', 'AS', 'RF', 'REQ', 'RT', 'NT'];
+  const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  const MES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const parse = s => { if (!s) return null; const [y, m, d] = String(s).split('-').map(Number); if (!y || !m || !d) return null; return new Date(y, m - 1, d); };
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const corta = s => { const d = typeof s === 'string' ? parse(s) : s; return d ? `${String(d.getDate()).padStart(2, '0')}/${MES[d.getMonth()]}/${d.getFullYear()}` : ''; };
+  const lunes = (d = new Date()) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); const w = (x.getDay() + 6) % 7; x.setDate(x.getDate() - w); return iso(x); };
+  const periodo = (sem, inicio) => {
+    const d = parse(inicio); if (!d) return sem ? `Semana ${sem}` : '';
+    const f = new Date(d); f.setDate(d.getDate() + 5);
+    const tramo = d.getMonth() === f.getMonth()
+      ? `${d.getDate()} al ${f.getDate()} de ${MES_L[f.getMonth()]} de ${f.getFullYear()}`
+      : `${d.getDate()} de ${MES_L[d.getMonth()]} al ${f.getDate()} de ${MES_L[f.getMonth()]} de ${f.getFullYear()}`;
+    return (sem ? `Semana ${sem} · ` : '') + tramo;
+  };
+  const semanaCalculada = () => { const ini = parse(OBRA_INICIO), lun = parse(lunes()); return Math.max(1, Math.floor((lun - ini) / 6048e5) + 1); };
+  const lunesDeSemana = n => { const d = parse(OBRA_INICIO); d.setDate(d.getDate() + 7 * (n - 1)); return iso(d); };
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const dec = k => { try { return decodeURIComponent(escape(atob(k.replace(/-/g, '+').replace(/_/g, '/')))); } catch (e) { return null; } };
+  const app = document.getElementById('app');
+  const chip = document.getElementById('syncEstado');
+  const estado = t => { chip.textContent = t; };
+  let datos = null, error = '';
+  const abiertas = new Set([String(semanaCalculada())]);
+
+  function filaHist(r) {
+    const f = FMT[r.tipo];
+    return `<li>
+      <span class="cod">${esc(r.tipo)}</span>
+      <div><div class="t">${esc(r.folio)} · ${esc(f ? f.n : '')}${r.partida ? ' · ' + esc(r.partida) : ''}</div><div class="m">${esc(corta(r.fecha))}${r.resumen ? ' · ' + esc(r.resumen) : ''}</div><div class="m">Firmas ${r.nFirmas || 0} de ${f ? f.f : 0}${r.nFotos ? ' · ' + r.nFotos + ' fotos' : ''}</div></div>
+    </li>`;
+  }
+
+  function render() {
+    if (!datos) { app.innerHTML = error ? `<div class="aviso">${esc(error)}</div>` : '<div class="cargando">Cargando formatos…</div>'; return; }
+    const { obra, regs } = datos;
+    const sem = semanaCalculada(), ini = lunesDeSemana(sem);
+    const regsObra = regs.filter(r => r.obraId === obra.id);
+    const grupos = new Map();
+    regsObra.forEach(r => { const k = r.semana ?? 0; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(r); });
+    if (!grupos.has(sem)) grupos.set(sem, []);
+    const carpetas = [...grupos.entries()].sort((a, b) => b[0] - a[0]).map(([k, rs]) => {
+      rs.sort((a, b) => ORDEN.indexOf(a.tipo) - ORDEN.indexOf(b.tipo) || (a.partida || '').localeCompare(b.partida || '') || (a.consecutivo || 0) - (b.consecutivo || 0));
+      const i2 = k === sem ? ini : (rs.find(r => r.inicio)?.inicio || (k ? lunesDeSemana(k) : ''));
+      return `<details class="carp" data-sem="${k}" ${abiertas.has(String(k)) ? 'open' : ''}><summary><span class="cod">${k ? 'S' + k : '—'}</span><span class="ct"><b>${k ? 'Semana ' + k : 'Sin semana'}${k === sem ? ' · actual' : ''}</b><small>${esc(i2 ? periodo('', i2) : '')}${i2 ? ' · ' : ''}${rs.length} archivo${rs.length === 1 ? '' : 's'}</small></span></summary>
+        ${rs.length ? `<ul class="hist">${rs.map(filaHist).join('')}</ul>` : '<div class="vacio">Sin archivos todavía.</div>'}</details>`;
+    }).join('');
+    app.innerHTML = `
+    <h1>${esc(obra.nombre || 'Hospital Zumaya')}</h1>
+    <p class="sub">${esc([obra.ubicacion, obra.cliente].filter(Boolean).join(' · '))}${obra.ubicacion || obra.cliente ? ' · ' : ''}Historial de formatos por semana</p>
+    <div class="aviso"><b>Solo lectura.</b> Aquí solo se consultan los formatos guardados, agrupados por semana. Desde este enlace no se puede capturar, editar ni borrar nada.</div>
+    ${error ? `<div class="aviso">${esc(error)}</div>` : ''}
+    <h2>Historial</h2>
+    ${carpetas}`;
+    app.querySelectorAll('details.carp').forEach(d => d.addEventListener('toggle', () => { const k = d.dataset.sem; if (d.open) abiertas.add(k); else abiertas.delete(k); }));
+  }
+
+  async function bajarTodo() {
+    try {
+      const r = await fetch(REMOTO + '.json', { cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status);
+      const remoto = (await r.json()) || {};
+      const obras = [], regs = [];
+      for (const [ek, w] of Object.entries(remoto)) {
+        const k = dec(ek); if (!k || !w || w.del || w.v == null) continue;
+        if (k.startsWith('obras/')) obras.push({ id: k.split('/').pop(), ...w.v });
+        else if (k.startsWith('registros/')) regs.push({ id: k.split('/').pop(), ...w.v });
+      }
+      const obra = obras.find(o => o.id === 'hospital-zumaya') || obras[0];
+      if (!obra) { datos = null; error = 'Todavía no hay datos de la obra. Revisa tu conexión; la app sigue intentando.'; estado('○ Sin conexión'); render(); return; }
+      datos = { obra, regs };
+      error = '';
+      estado('● En vivo · solo lectura');
+      render();
+    } catch (e) {
+      estado('○ Sin conexión · reintentando');
+      if (!datos) { error = 'No se pudo conectar con los datos todavía. Revisa tu conexión; la app sigue intentando.'; render(); }
+    }
+  }
+
+  let temporizador = null;
+  function escuchar() {
+    try {
+      const es = new EventSource(REMOTO + '.json');
+      const alCambiar = () => { estado('● En vivo · solo lectura'); clearTimeout(temporizador); temporizador = setTimeout(bajarTodo, 400); };
+      es.addEventListener('put', alCambiar);
+      es.addEventListener('patch', alCambiar);
+    } catch (e) { }
+  }
+  render();
+  bajarTodo();
+  escuchar();
+  setInterval(() => { if (!document.hidden) bajarTodo(); }, 20000);
+  addEventListener('focus', bajarTodo);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) bajarTodo(); });
+})();
+</script>
+</body>
+</html>
