@@ -6,7 +6,7 @@
 <style>
 :root{--paper:#eef2f7;--card:#fff;--ink:#16233a;--soft:#5b6b82;--line:#d7e0ec;--blue:#2563eb;--navy:#1e3a5f;--pale:rgba(37,99,235,.1);--green:#15803d;--greenp:#dcfce7;--red:#b91c1c;--radius:16px}
 *{box-sizing:border-box;margin:0;padding:0}body{overflow-x:clip;background:var(--paper);color:var(--ink);font-family:Inter,system-ui,sans-serif;line-height:1.45;min-height:100dvh}
-.wrap{max-width:760px;margin:0 auto;padding:0 1rem 2.5rem}header{padding:1.6rem 0 1rem}
+.wrap{max-width:760px;margin:0 auto;padding:0 .75rem 2.5rem;width:100%}header{padding:1.6rem 0 1rem}
 .back{display:inline-flex;font-size:.85rem;font-weight:700;color:var(--soft);text-decoration:none;margin-bottom:1rem}
 .kicker{font-size:.68rem;letter-spacing:.24em;text-transform:uppercase;color:var(--blue);font-weight:800}
 h1{font-family:'DM Serif Display',Georgia,serif;font-weight:600;font-size:clamp(2.2rem,9vw,3.4rem);line-height:1;margin-top:.4rem}h1 em{color:var(--navy)}
@@ -19,18 +19,18 @@ button{font:inherit;cursor:pointer;border:0;border-radius:999px;padding:.75rem 1
 .hero .lab{font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;opacity:.85;font-weight:800}
 .hero .big{font-size:clamp(3rem,14vw,5rem);font-weight:800;line-height:1;margin:.35rem 0}
 .hero .when{font-size:1.05rem;font-weight:700;opacity:.95}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:1.2rem;margin:1rem 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:1rem .7rem;margin:1rem 0;overflow:hidden;max-width:100%}
 .card h2{font-family:'DM Serif Display',Georgia,serif;font-size:1.5rem;margin-bottom:.8rem}
-.days{display:grid;grid-template-columns:repeat(3,1fr);gap:.65rem}
+.days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
 .day{border:2px solid var(--line);border-radius:14px;padding:.9rem .5rem;text-align:center;background:#fff;width:100%}
 .day .d{font-weight:800}.day .s{font-size:.82rem;margin-top:.25rem;font-weight:700}
 .day.yes{border-color:#86efac;background:var(--greenp)}.day.yes .s{color:var(--green)}
 .day.no{opacity:.62}.day.no .s{color:var(--red)}
 .day.half{border-color:#facc15;background:#fef9c3}.day.half .s{color:#854d0e}
-.calhead{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-bottom:.8rem}.calhead h2{margin:0;text-transform:capitalize}.calnav{background:var(--pale);color:var(--navy);padding:.45rem .8rem}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:.4rem}.cal .dow{text-align:center;font-size:.68rem;font-weight:800;letter-spacing:.08em;color:var(--soft);text-transform:uppercase;padding:.2rem 0}
-.cday{border:2px solid var(--line);border-radius:12px;background:#fff;padding:.55rem .15rem;text-align:center;width:100%;min-height:64px}
-.cday .n{font-weight:800;font-size:1.05rem;line-height:1.1}.cday .t{font-size:.62rem;font-weight:800;margin-top:.25rem;text-transform:uppercase;letter-spacing:.04em}
+.calhead{display:flex;align-items:center;justify-content:space-between;gap:.4rem;margin-bottom:.8rem;min-width:0}.calhead h2{font-size:1.25rem;min-width:0;overflow-wrap:anywhere}.calhead h2{margin:0;text-transform:capitalize}.calnav{background:var(--pale);color:var(--navy);padding:.45rem .8rem}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.3rem;width:100%}.cal .dow{text-align:center;font-size:.68rem;font-weight:800;letter-spacing:.08em;color:var(--soft);text-transform:uppercase;padding:.2rem 0}
+.cday{border:2px solid var(--line);border-radius:10px;background:#fff;padding:.5rem .05rem;text-align:center;width:100%;min-width:0;min-height:60px;overflow:hidden}
+.cday .n{font-weight:800;font-size:1.05rem;line-height:1.1}.cday .t{font-size:.55rem;font-weight:800;margin-top:.25rem;text-transform:uppercase;letter-spacing:0;overflow-wrap:anywhere;line-height:1.15}
 .cday.full{border-color:#86efac;background:var(--greenp)}.cday.full .t{color:var(--green)}
 .cday.half{border-color:#facc15;background:#fef9c3}.cday.half .t{color:#854d0e}
 .cday.off{border-color:#fecaca;background:#fef2f2}.cday.off .t{color:var(--red)}
@@ -52,15 +52,15 @@ footer{text-align:center;color:var(--soft);font-family:'DM Serif Display',serif;
 </style></head><body><div class="wrap" id="app">
 <header><a class="back" href="negocios.html">‹ Negocios</a>
 <div class="kicker">Francisco Cab · Negocios</div><h1>Control <em>oficina</em></h1>
-<p class="sub">Asistencia de Alonso y pago de la semana.</p>
+<p class="sub">Asistencia de Alonso, pago de la semana y disponibilidad del jefe.</p>
 <div class="top"><button class="weeknav" id="prev">‹ Semana anterior</button><button class="weeknav" id="next">Semana siguiente ›</button><button class="mode" id="mode">✏️ Marcar · Alonso</button><span class="sync" id="sync">Guardado ✓</span></div>
 </header>
 
 <section class="hero"><div class="lab">A pagar el sábado</div><div class="big" id="saldo">$2,500</div><div class="when" id="semana"></div></section>
 
-<section class="card"><h2>Asistencia</h2><div class="days" id="days"></div>
+<section class="card"><h2>Asistencia de Alonso</h2><div class="days" id="days"></div>
 <p class="hint viewnote">Panel de consulta. Alonso marca su asistencia y adelantos.</p>
-<p class="hint edit">Toca cada día: completo → medio día → descanso.</p></section>
+<p class="hint edit">Toca cada día: completo (verde) → medio día (amarillo) → descanso (rojo). Esto sí afecta el pago.</p></section>
 
 <section class="card"><h2>Cuenta de la semana</h2><div class="rows" id="rows"></div>
 <div class="edit">
@@ -69,13 +69,13 @@ footer{text-align:center;color:var(--soft);font-family:'DM Serif Display',serif;
 <button class="add" id="addAdv">+ Agregar adelanto</button>
 <p class="hint">Se guarda solo y se actualiza en todos los dispositivos.</p>
 </div></section>
-<section class="card"><div class="calhead"><button class="calnav" id="calPrev" aria-label="Mes anterior">‹</button><h2 id="calTitle"></h2><button class="calnav" id="calNext" aria-label="Mes siguiente">›</button></div>
+<section class="card"><h2>Disponibilidad del jefe</h2><p class="hint" style="margin:0 0 .8rem">Solo indicación de cómo estará el jefe ese día. No es asistencia de Alonso y no afecta el pago: Alonso puede faltar o llegar completo igual.</p><div class="calhead"><button class="calnav" id="calPrev" aria-label="Mes anterior">‹</button><h2 id="calTitle"></h2><button class="calnav" id="calNext" aria-label="Mes siguiente">›</button></div>
 <div class="cal" id="cal"></div>
 <div class="legend"><span><i class="g"></i>Completo</span><span><i class="y"></i>Medio día</span><span><i class="r"></i>Descanso</span></div>
-<p class="hint edit">En modo Alonso, toca un día para cambiar su color. El pago se actualiza solo.</p></section>
+<p class="hint edit">En modo Alonso, toca un día para marcar la disponibilidad del jefe: completo → medio día → descanso. No cambia asistencia ni pago.</p></section>
 <footer>Francisco <em>Cab</em></footer></div>
 
-<script type="application/json" id="gs-notas">{"version":"2026-12-21","ultimo_cambio":"Calendario mensual abajo: tocar dia cicla completo verde, medio amarillo, descanso rojo; sincroniza asistencia y pago","ordenes":["calendario sencillo numero color indicacion breve","solo Alonso edita, jefe ve","medio dia paga mitad"],"arquitectura":"HTML unico, localStorage + Firebase RTDB gamasur/controlOficina, poll 5s, dias full/half/off con migracion de booleanos","riesgos":["sin login: quien tenga el link puede abrir modo Alonso"]}</script>
+<script type="application/json" id="gs-notas">{"version":"2026-12-21","ultimo_cambio":"Calendario abajo es disponibilidad del jefe, separado de asistencia y pago; asistencia Alonso aparte con medio dia amarillo; calendario responsive sin salirse","ordenes":["calendario disponibilidad jefe no vinculado asistencia","asistencia Alonso aparte completo medio descanso","calendario no se sale de pantalla","solo Alonso edita, jefe ve","medio dia asistencia paga mitad"],"arquitectura":"HTML unico, localStorage + Firebase RTDB gamasur/controlOficina, poll 5s, dias full/half/off con migracion de booleanos","riesgos":["sin login: quien tenga el link puede abrir modo Alonso"]}</script>
 <script>
 'use strict';
 const DB='https://launcher-gama-sur-default-rtdb.firebaseio.com/gamasur/controlOficina.json';
@@ -84,7 +84,7 @@ const DIAS=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 let editing=false, saveTimer=null, dirty=false, calMonth=null;
 const VAL={full:1,half:.5,off:0},LBL={full:'Completo',half:'Medio día',off:'Descanso'},NEXT={full:'half',half:'off',off:'full'};
 function normDay(v){return v===true||v==='full'||v===1?'full':v==='half'||v===.5?'half':'off'}
-function normState(){Object.values(state.weeks||{}).forEach(w=>{w.days=Array.from({length:6},(_,i)=>normDay((w.days||[])[i]));w.advances=w.advances||[]})}
+function normState(){Object.values(state.weeks||{}).forEach(w=>{w.days=Array.from({length:6},(_,i)=>normDay((w.days||[])[i]));w.advances=w.advances||[]});state.availability=state.availability||{};Object.keys(state.availability).forEach(k=>{state.availability[k]=normDay(state.availability[k])})}
 function mondayOf(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());const n=(x.getDay()+6)%7;x.setDate(x.getDate()-n);return x}
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function parseISO(s){const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)}
@@ -123,7 +123,7 @@ function render(){
  $('mode').textContent=editing?'👁️ Ver panel':'✏️ Marcar · Alonso';
  $('mode').classList.toggle('on',editing);
 }
-function dayState(date){const mon=iso(mondayOf(date));const idx=(date.getDay()+6)%7;if(idx>5)return'off';const w=state.weeks[mon];return w?normDay((w.days||[])[idx]):'off'}
+function dayState(date){return normDay((state.availability||{})[iso(date)])}
 function renderCal(){const base=calMonth||parseISO(current);const y=base.getFullYear(),m=base.getMonth();
  $('calTitle').textContent=new Date(y,m,1).toLocaleDateString('es-MX',{month:'long',year:'numeric'});
  const cal=$('cal');cal.innerHTML='';
@@ -131,9 +131,9 @@ function renderCal(){const base=calMonth||parseISO(current);const y=base.getFull
  const first=new Date(y,m,1),lead=(first.getDay()+6)%7,total=new Date(y,m+1,0).getDate(),today=iso(new Date());
  for(let i=0;i<lead;i++)cal.appendChild(document.createElement('div'));
  for(let n=1;n<=total;n++){const date=new Date(y,m,n),st=dayState(date),b=document.createElement('button');
-  b.className='cday '+st+(iso(date)===today?' today':'');b.disabled=!editing||date.getDay()===0;
+  b.className='cday '+st+(iso(date)===today?' today':'');b.disabled=!editing;
   b.innerHTML='<div class="n">'+n+'</div><div class="t">'+LBL[st]+'</div>';
-  b.onclick=()=>{const mon=iso(mondayOf(date)),idx=(date.getDay()+6)%7;current=mon;const w=week();w.days[idx]=NEXT[normDay(w.days[idx])];changed()};
+  b.onclick=()=>{state.availability=state.availability||{};const k=iso(date);state.availability[k]=NEXT[normDay(state.availability[k])];changed()};
   cal.appendChild(b)}}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function changed(renderNow=true){state.current=current;state.updatedAt=Date.now();dirty=true;try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}if(renderNow)render();else renderDerived();clearTimeout(saveTimer);saveTimer=setTimeout(push,1200)}
