@@ -1,8 +1,8 @@
 {
  "name": "Calendario de Francisco",
  "short_name": "Calendario",
- "id": "./calendario-familiar.html?persona=francisco",
- "start_url": "./calendario-familiar.html?persona=francisco",
+ "id": "./calendario-francisco.html",
+ "start_url": "./calendario-francisco.html",
  "scope": "./",
  "display": "standalone",
  "orientation": "portrait",

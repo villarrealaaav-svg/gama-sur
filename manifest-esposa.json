@@ -1,8 +1,8 @@
 {
  "name": "Calendario de Esposa",
  "short_name": "Calendario",
- "id": "./calendario-familiar.html?persona=esposa",
- "start_url": "./calendario-familiar.html?persona=esposa",
+ "id": "./calendario-esposa.html",
+ "start_url": "./calendario-esposa.html",
  "scope": "./",
  "display": "standalone",
  "orientation": "portrait",
