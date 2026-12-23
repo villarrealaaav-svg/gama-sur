@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light" />
 <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-<link rel="manifest" href="./manifest-calendario.json" />
+<script>(function(){var p=(new URLSearchParams(location.search).get('persona')||'').toLowerCase();var m='manifest-calendario.json';if(p.indexOf('francisco')===0)m='manifest-francisco.json';else if(p.indexOf('esposa')===0)m='manifest-esposa.json';document.write('<link rel="manifest" href="./'+m+'" />');})();</script>
 <meta name="theme-color" content="#1e3a5f" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1828,5 +1828,33 @@ document.addEventListener('keydown', function(ev){
 render();
 </script>
 <script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}))}</script>
+<script>
+(function(){
+  var p=(new URLSearchParams(location.search).get('persona')||'').toLowerCase();
+  var nombre = p.indexOf('francisco')===0 ? 'Francisco' : (p.indexOf('esposa')===0 ? 'Esposa' : null);
+  if(!nombre) return;
+  document.title = 'Calendario de ' + nombre;
+  function badge(){
+    if(document.getElementById('badge-dueno')) return;
+    var b=document.createElement('div'); b.id='badge-dueno'; b.textContent='Calendario de '+nombre;
+    b.style.cssText='position:sticky;top:0;z-index:60;text-align:center;background:#1F2E45;color:#F5EDE0;font:600 13px Arial,Helvetica,sans-serif;padding:7px 10px;letter-spacing:.05em';
+    document.body.insertBefore(b, document.body.firstChild);
+  }
+  function preselect(root){
+    (root||document).querySelectorAll('select').forEach(function(s){
+      if(s.dataset.duenoOk) return;
+      var opts=[].map.call(s.options,function(o){return o.textContent.trim();});
+      if(opts.indexOf('Francisco')>-1 && opts.indexOf('Esposa')>-1 && opts.indexOf(nombre)>-1){
+        var op=[].find.call(s.options,function(o){return o.textContent.trim()===nombre;});
+        if(op){ s.value=op.value; s.dataset.duenoOk='1'; }
+      }
+    });
+  }
+  document.addEventListener('DOMContentLoaded',function(){
+    badge(); preselect(document);
+    new MutationObserver(function(ms){ ms.forEach(function(m){ m.addedNodes.forEach(function(n){ if(n.nodeType===1) preselect(n); }); }); }).observe(document.body,{childList:true,subtree:true});
+  });
+})();
+</script>
 </body>
 </html>
