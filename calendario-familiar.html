@@ -5,7 +5,180 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light" />
 <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-<script>(function(){var p=(new URLSearchParams(location.search).get('persona')||'').toLowerCase();var m='manifest-calendario.json';if(p.indexOf('francisco')===0)m='manifest-francisco.json';else if(p.indexOf('esposa')===0)m='manifest-esposa.json';document.write('<link rel="manifest" href="./'+m+'" />');})();</script>
+<script>
+/* ===== Identidad por enlace + guardado compartido + candado por persona =====
+   ?persona=francisco -> eres Francisco (papa) · ?persona=esposa -> eres Esposa (mama)
+   Sin parametro: acceso completo (vista del Arq. desde su app / administracion). */
+var DUENO = (function(){
+  var p = (new URLSearchParams(location.search).get('persona') || '').toLowerCase();
+  if (p.indexOf('francisco') === 0) return 'papa';
+  if (p.indexOf('esposa') === 0) return 'mama';
+  return null;
+})();
+var OTRO_DUENO = DUENO === 'papa' ? 'mama' : 'papa';
+var CLIENTE_ID = 'c' + Math.random().toString(36).slice(2, 10);
+if (DUENO){
+  S.soy = DUENO;
+  document.title = 'Calendario de ' + S.nombres[DUENO];
+}
+
+/* ---------- Guardado compartido (Firebase, el mismo de las demas apps) ---------- */
+var FB_URL = 'https://mi-horario-3746e-default-rtdb.firebaseio.com/calendario-familiar/state.json';
+var CLAVES_DATOS = ['nombres','overrides','fechasFamilia','prep','avisos','rutinas','pendientes','tareas','links','gastos','ideas','categoriasIdeas','notas','compras','tiendasExtra'];
+var COLECCIONES = ['pendientes','tareas','links','ideas','notas','compras','gastos'];
+var syncListo = false, ultimoHash = '', ultimoTs = 0, guardando = false, timerGuardado = null;
+
+function datosActuales(){ var d = {}; CLAVES_DATOS.forEach(function(k){ d[k] = S[k]; }); return d; }
+function hashDatos(d){ return JSON.stringify(d); }
+function ajustarSigId(){
+  var maxBajo = 99, maxAlto = 999999;
+  COLECCIONES.forEach(function(k){ (S[k] || []).forEach(function(x){
+    if (!x.id) return;
+    if (x.id >= 1000000) maxAlto = Math.max(maxAlto, x.id); else maxBajo = Math.max(maxBajo, x.id);
+  }); });
+  if (DUENO === 'mama') sigId = Math.max(sigId >= 1000000 ? sigId : 1000000, maxAlto + 1);
+  else if (DUENO === 'papa') sigId = Math.max(sigId < 1000000 ? sigId : 100, maxBajo + 1);
+  else sigId = Math.max(sigId, maxBajo + 1, maxAlto === 999999 ? 0 : maxAlto + 1);
+}
+function aplicarDatos(d){
+  CLAVES_DATOS.forEach(function(k){ if (d[k] !== undefined) S[k] = d[k]; });
+  ajustarSigId();
+  if (DUENO) S.soy = DUENO;
+}
+function guardarLocal(d){ try { localStorage.setItem('calfam-local', JSON.stringify(d)); } catch(e){} }
+function leerLocal(){ try { var t = localStorage.getItem('calfam-local'); return t ? JSON.parse(t) : null; } catch(e){ return null; } }
+function programarGuardado(){
+  if (!syncListo) return;
+  var d = datosActuales(), h = hashDatos(d);
+  if (h === ultimoHash) return;
+  clearTimeout(timerGuardado);
+  timerGuardado = setTimeout(function(){ subir(d, h); }, 700);
+}
+function subir(d, h){
+  if (guardando){ clearTimeout(timerGuardado); timerGuardado = setTimeout(programarGuardado, 1000); return; }
+  guardando = true;
+  var payload = JSON.parse(h);
+  payload._ts = Date.now(); payload._origen = CLIENTE_ID;
+  fetch(FB_URL, {method:'PUT', body: JSON.stringify(payload)}).then(function(r){ return r.json(); }).then(function(){
+    ultimoHash = h; ultimoTs = payload._ts; guardarLocal(d); guardando = false;
+  }).catch(function(){ guardando = false; guardarLocal(d); });
+}
+function formularioAbierto(){
+  return S.formPendiente || S.formTarea || S.formLink || S.formCompra || S.formGasto || S.formIdea || S.formNota || S.editandoNota || S.editandoNombre;
+}
+function bajarDatos(esInicial){
+  fetch(FB_URL).then(function(r){ return r.json(); }).then(function(d){
+    if (!d){
+      if (esInicial){ syncListo = true; ultimoHash = ''; programarGuardado(); }
+      return;
+    }
+    var copia = {}; CLAVES_DATOS.forEach(function(k){ if (d[k] !== undefined) copia[k] = d[k]; });
+    var h = hashDatos(copia);
+    if (esInicial) syncListo = true;
+    if (h === ultimoHash){ ultimoTs = d._ts || ultimoTs; return; }
+    if (d._origen === CLIENTE_ID) { ultimoTs = d._ts || ultimoTs; ultimoHash = h; return; }
+    if (!esInicial && formularioAbierto()) return; /* no interrumpir mientras alguien escribe */
+    aplicarDatos(copia);
+    ultimoHash = h; ultimoTs = d._ts || Date.now();
+    guardarLocal(copia);
+    render();
+  }).catch(function(){ if (esInicial){ syncListo = true; } });
+}
+
+/* ---------- Presentacion segun el dueno del enlace ---------- */
+function pintarBadgeYCandados(){
+  if (!DUENO) return;
+  if (!document.getElementById('badge-dueno')){
+    var b = document.createElement('div'); b.id = 'badge-dueno';
+    b.textContent = 'Calendario de ' + S.nombres[DUENO];
+    b.style.cssText = 'position:sticky;top:0;z-index:60;text-align:center;background:#1F2E45;color:#F5EDE0;font:600 13px Arial,Helvetica,sans-serif;padding:7px 10px;letter-spacing:.05em';
+    document.body.insertBefore(b, document.body.firstChild);
+  } else {
+    document.getElementById('badge-dueno').textContent = 'Calendario de ' + S.nombres[DUENO];
+  }
+  var colDe = {'borrar-pendiente':'pendientes','toggle-pendiente':'pendientes','pasar-pendiente':'pendientes',
+    'borrar-tarea':'tareas','toggle-tarea':'tareas','pasar-tarea':'tareas',
+    'borrar-nota':'notas','editar-nota':'notas','guardar-edicion-nota':'notas',
+    'borrar-idea':'ideas','borrar-link':'links'};
+  document.querySelectorAll('[data-action]').forEach(function(el){
+    var a = el.dataset.action, bloqueado = false;
+    if (a === 'votar-link' && el.dataset.quien !== DUENO) bloqueado = true;
+    else if (a === 'soy' && el.dataset.quien !== DUENO) bloqueado = true;
+    else if ((a === 'estado' || a === 'ocupado-modo' || a === 'bloque-agregar' || a === 'bloque-borrar') && el.dataset.quien !== DUENO) bloqueado = true;
+    else if (colDe[a]){
+      var it = buscar(S[colDe[a]], +el.dataset.id);
+      if (it && it.quien && it.quien !== DUENO && it.quien !== 'ambos') bloqueado = true;
+      if (a === 'borrar-link' && it && it.quien !== DUENO) bloqueado = true;
+    }
+    if (bloqueado){ el.style.opacity = '.38'; el.title = 'Solo se cambia desde el enlace de ' + S.nombres[OTRO_DUENO]; }
+  });
+  document.querySelectorAll('input[data-bloque-quien]').forEach(function(inp){
+    if (inp.dataset.bloqueQuien !== DUENO){ inp.disabled = true; inp.style.opacity = '.45'; }
+  });
+}
+var renderOriginal = render;
+render = function(){
+  renderOriginal();
+  pintarBadgeYCandados();
+  programarGuardado();
+};
+
+/* ---------- Candado: cada quien decide y modifica solo lo suyo ---------- */
+document.addEventListener('click', function(ev){
+  if (!DUENO) return;
+  var btn = ev.target.closest ? ev.target.closest('[data-action]') : null;
+  if (!btn) return;
+  var a = btn.dataset.action;
+  var nombreOtro = S.nombres[OTRO_DUENO], nombreMio = S.nombres[DUENO];
+  function bloquear(msg){ ev.stopPropagation(); ev.preventDefault(); toast(msg); }
+  if (a === 'soy' && btn.dataset.quien !== DUENO)
+    return bloquear('Este es el enlace de ' + nombreMio + ': aqui tu eres ' + nombreMio + '.');
+  if (a === 'votar-link' && btn.dataset.quien !== DUENO)
+    return bloquear('Ese voto es de ' + nombreOtro + ': cada quien vota desde su enlace.');
+  if (a === 'form-quien' && btn.dataset.quien !== DUENO && btn.dataset.quien !== 'ambos')
+    return bloquear('Desde tu enlace eso queda a tu nombre o de ambos.');
+  if ((a === 'editar-nombre' || a === 'guardar-nombre') && btn.dataset.quien !== DUENO)
+    return bloquear('Solo ' + nombreOtro + ' cambia su nombre, desde su enlace.');
+  if ((a === 'estado' || a === 'ocupado-modo' || a === 'bloque-agregar' || a === 'bloque-borrar') && btn.dataset.quien !== DUENO)
+    return bloquear('El calendario de ' + nombreOtro + ' solo lo cambia ' + nombreOtro + ' desde su enlace.');
+  if ((a === 'ya-llegue' || a === 'deshacer-llegada') && DUENO !== 'papa')
+    return bloquear('Ese boton es de ' + S.nombres.papa + '.');
+  if (a === 'turnar'){
+    var r = S.rutinas[+btn.dataset.i];
+    if (r && r.quien !== DUENO && r.quien !== 'ambos')
+      return bloquear('Esa rutina le toca a ' + nombreOtro + '.');
+    return;
+  }
+  var colDe = {'borrar-pendiente':'pendientes','toggle-pendiente':'pendientes','pasar-pendiente':'pendientes',
+    'borrar-tarea':'tareas','toggle-tarea':'tareas','pasar-tarea':'tareas',
+    'borrar-nota':'notas','editar-nota':'notas','guardar-edicion-nota':'notas',
+    'borrar-idea':'ideas','borrar-link':'links'};
+  if (colDe[a]){
+    var it = buscar(S[colDe[a]], +btn.dataset.id);
+    if (it && it.quien && it.quien !== DUENO && it.quien !== 'ambos')
+      return bloquear('Eso es de ' + nombreOtro + ': desde tu enlace solo puedes verlo.');
+    if (a === 'borrar-link' && it && it.quien !== DUENO)
+      return bloquear('Esa propuesta es de ' + nombreOtro + ': solo se borra desde su enlace.');
+  }
+}, true);
+document.addEventListener('input', function(ev){
+  if (!DUENO) return;
+  var t = ev.target;
+  if (t.dataset && t.dataset.bloqueQuien && t.dataset.bloqueQuien !== DUENO){
+    ev.stopPropagation(); ev.preventDefault();
+  }
+}, true);
+
+/* ---------- Arranque ---------- */
+(function iniciar(){
+  var local = leerLocal();
+  if (local){ aplicarDatos(local); ultimoHash = hashDatos(datosActuales()); }
+  render();
+  bajarDatos(true);
+  setInterval(function(){ bajarDatos(false); }, 12000);
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) bajarDatos(false); });
+})();
+</script>
 <meta name="theme-color" content="#1e3a5f" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
