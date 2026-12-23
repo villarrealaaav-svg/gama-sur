@@ -8,12 +8,20 @@
 <script>
 /* ===== Identidad por enlace + guardado compartido + candado por persona =====
    ?persona=francisco -> eres Francisco (papa) · ?persona=esposa -> eres Esposa (mama)
-   Sin parametro: acceso completo (vista del Arq. desde su app / administracion). */
+   La identidad queda guardada en el aparato: su app siempre es la suya.
+   ?persona=admin quita la identidad guardada (acceso completo). */
 var DUENO = (function(){
   var p = (new URLSearchParams(location.search).get('persona') || '').toLowerCase();
-  if (p.indexOf('francisco') === 0) return 'papa';
-  if (p.indexOf('esposa') === 0) return 'mama';
-  return null;
+  try {
+    if (p === 'admin'){ localStorage.removeItem('calfam-dueno'); return null; }
+    if (p.indexOf('francisco') === 0){ localStorage.setItem('calfam-dueno', 'papa'); return 'papa'; }
+    if (p.indexOf('esposa') === 0){ localStorage.setItem('calfam-dueno', 'mama'); return 'mama'; }
+    return localStorage.getItem('calfam-dueno');
+  } catch(e){
+    if (p.indexOf('francisco') === 0) return 'papa';
+    if (p.indexOf('esposa') === 0) return 'mama';
+    return null;
+  }
 })();
 var OTRO_DUENO = DUENO === 'papa' ? 'mama' : 'papa';
 var CLIENTE_ID = 'c' + Math.random().toString(36).slice(2, 10);
@@ -85,32 +93,39 @@ function bajarDatos(esInicial){
   }).catch(function(){ if (esInicial){ syncListo = true; } });
 }
 
-/* ---------- Presentacion segun el dueno del enlace ---------- */
-function pintarBadgeYCandados(){
-  if (!DUENO) return;
-  if (!document.getElementById('badge-dueno')){
-    var b = document.createElement('div'); b.id = 'badge-dueno';
-    b.textContent = 'Calendario de ' + S.nombres[DUENO];
-    b.style.cssText = 'position:sticky;top:0;z-index:60;text-align:center;background:#1F2E45;color:#F5EDE0;font:600 13px Arial,Helvetica,sans-serif;padding:7px 10px;letter-spacing:.05em';
-    document.body.insertBefore(b, document.body.firstChild);
-  } else {
-    document.getElementById('badge-dueno').textContent = 'Calendario de ' + S.nombres[DUENO];
-  }
+/* ---------- Identidad visible: lo del otro NI SIQUIERA aparece como opcion ---------- */
+function esDelOtroItem(a, el){
   var colDe = {'borrar-pendiente':'pendientes','toggle-pendiente':'pendientes','pasar-pendiente':'pendientes',
     'borrar-tarea':'tareas','toggle-tarea':'tareas','pasar-tarea':'tareas',
     'borrar-nota':'notas','editar-nota':'notas','guardar-edicion-nota':'notas',
     'borrar-idea':'ideas','borrar-link':'links'};
+  if (!colDe[a]) return false;
+  var it = buscar(S[colDe[a]], +el.dataset.id);
+  if (!it) return false;
+  if (a === 'borrar-link') return it.quien !== DUENO;
+  return !!(it.quien && it.quien !== DUENO && it.quien !== 'ambos');
+}
+function pintarIdentidad(){
+  if (!DUENO) return;
+  S.soy = DUENO;
+  var badge = document.getElementById('badge-dueno');
+  if (!badge){
+    badge = document.createElement('div'); badge.id = 'badge-dueno';
+    badge.style.cssText = 'position:sticky;top:0;z-index:60;text-align:center;background:#1F2E45;color:#F5EDE0;font:600 13px Arial,Helvetica,sans-serif;padding:7px 10px;letter-spacing:.05em';
+    document.body.insertBefore(badge, document.body.firstChild);
+  }
+  badge.textContent = 'Calendario de ' + S.nombres[DUENO];
   document.querySelectorAll('[data-action]').forEach(function(el){
-    var a = el.dataset.action, bloqueado = false;
-    if (a === 'votar-link' && el.dataset.quien !== DUENO) bloqueado = true;
-    else if (a === 'soy' && el.dataset.quien !== DUENO) bloqueado = true;
-    else if ((a === 'estado' || a === 'ocupado-modo' || a === 'bloque-agregar' || a === 'bloque-borrar') && el.dataset.quien !== DUENO) bloqueado = true;
-    else if (colDe[a]){
-      var it = buscar(S[colDe[a]], +el.dataset.id);
-      if (it && it.quien && it.quien !== DUENO && it.quien !== 'ambos') bloqueado = true;
-      if (a === 'borrar-link' && it && it.quien !== DUENO) bloqueado = true;
-    }
-    if (bloqueado){ el.style.opacity = '.38'; el.title = 'Solo se cambia desde el enlace de ' + S.nombres[OTRO_DUENO]; }
+    var a = el.dataset.action, quitar = false;
+    if (a === 'votar-link' && el.dataset.quien !== DUENO) quitar = true;
+    else if (a === 'soy' && el.dataset.quien !== DUENO) quitar = true;
+    else if (a === 'form-quien' && el.dataset.quien !== DUENO && el.dataset.quien !== 'ambos') quitar = true;
+    else if ((a === 'editar-nombre' || a === 'guardar-nombre' || a === 'cancelar-nombre') && el.dataset.quien !== DUENO) quitar = true;
+    else if ((a === 'estado' || a === 'ocupado-modo' || a === 'bloque-agregar' || a === 'bloque-borrar') && el.dataset.quien !== DUENO) quitar = true;
+    else if ((a === 'ya-llegue' || a === 'deshacer-llegada') && DUENO !== 'papa') quitar = true;
+    else if (a === 'turnar'){ var r = S.rutinas[+el.dataset.i]; if (r && r.quien !== DUENO && r.quien !== 'ambos') quitar = true; }
+    else if (esDelOtroItem(a, el)) quitar = true;
+    if (quitar) el.remove();
   });
   document.querySelectorAll('input[data-bloque-quien]').forEach(function(inp){
     if (inp.dataset.bloqueQuien !== DUENO){ inp.disabled = true; inp.style.opacity = '.45'; }
@@ -119,11 +134,11 @@ function pintarBadgeYCandados(){
 var renderOriginal = render;
 render = function(){
   renderOriginal();
-  pintarBadgeYCandados();
+  pintarIdentidad();
   programarGuardado();
 };
 
-/* ---------- Candado: cada quien decide y modifica solo lo suyo ---------- */
+/* ---------- Candado (segunda capa): cada quien decide y modifica solo lo suyo ---------- */
 document.addEventListener('click', function(ev){
   if (!DUENO) return;
   var btn = ev.target.closest ? ev.target.closest('[data-action]') : null;
@@ -149,17 +164,8 @@ document.addEventListener('click', function(ev){
       return bloquear('Esa rutina le toca a ' + nombreOtro + '.');
     return;
   }
-  var colDe = {'borrar-pendiente':'pendientes','toggle-pendiente':'pendientes','pasar-pendiente':'pendientes',
-    'borrar-tarea':'tareas','toggle-tarea':'tareas','pasar-tarea':'tareas',
-    'borrar-nota':'notas','editar-nota':'notas','guardar-edicion-nota':'notas',
-    'borrar-idea':'ideas','borrar-link':'links'};
-  if (colDe[a]){
-    var it = buscar(S[colDe[a]], +btn.dataset.id);
-    if (it && it.quien && it.quien !== DUENO && it.quien !== 'ambos')
-      return bloquear('Eso es de ' + nombreOtro + ': desde tu enlace solo puedes verlo.');
-    if (a === 'borrar-link' && it && it.quien !== DUENO)
-      return bloquear('Esa propuesta es de ' + nombreOtro + ': solo se borra desde su enlace.');
-  }
+  if (esDelOtroItem(a, btn))
+    return bloquear('Eso es de ' + nombreOtro + ': desde tu enlace solo puedes verlo.');
 }, true);
 document.addEventListener('input', function(ev){
   if (!DUENO) return;
