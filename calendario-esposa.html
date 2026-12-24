@@ -511,7 +511,7 @@
   .btn-menu-flotante:active{transform:scale(.95)}
   .fondo-menu{position:fixed;inset:0;background:rgba(31,46,69,.45);z-index:140;opacity:0;pointer-events:none;transition:opacity .25s}
   .fondo-menu.visible{opacity:1;pointer-events:auto}
-  .panel-menu{position:fixed;top:0;right:0;height:100%;height:100dvh;width:min(302px,86vw);background:var(--papel);z-index:150;box-shadow:-10px 0 30px rgba(31,46,69,.25);transform:translateX(106%);transition:transform .28s ease;display:flex;flex-direction:column;padding:16px 14px calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));box-sizing:border-box}
+  .panel-menu{position:fixed;top:0;right:0;height:100%;height:100dvh;width:min(238px,72vw);background:transparent;z-index:150;transform:translateX(106%);transition:transform .28s ease;display:flex;flex-direction:column;padding:16px 14px calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));box-sizing:border-box}
   .panel-menu.abierto{transform:translateX(0)}
   .panel-cab{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
   .panel-cab span{font-size:18px;font-weight:bold;color:var(--marino)}
@@ -1513,7 +1513,7 @@ document.addEventListener('click', function(ev){
   var btn = ev.target.closest('[data-action]');
   if (!btn) return;
   var a = btn.dataset.action;
-  if (a === 'ir'){ S.tab = btn.dataset.tab; render(); window.scrollTo({top:0}); }
+  if (a === 'ir'){ S.tab = btn.dataset.tab; cerrarMenu(); render(); window.scrollTo({top:0}); }
   else if (a === 'estado'){
     var qe = btn.dataset.quien, fe = desdeIso(btn.dataset.fecha), ke = qe+'|'+btn.dataset.fecha;
     var prev = detalleEstado(qe, fe);
