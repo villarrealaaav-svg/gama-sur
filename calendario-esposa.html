@@ -1581,7 +1581,7 @@ document.addEventListener('click', function(ev){
     S.overrides['papa|'+iso(HOY)] = {e:'libre', todoDia:true, desde:'09:00', hasta:'17:00'};
     render(); toast('¡Bienvenido a casa, '+S.nombres.papa+'!');
   }
-  else if (a === 'deshacer-llegada'){ S.fueraLlego = false; delete S.overrides['papa|'+iso(HOY)]; render(); }
+  else if (a === 'deshacer-llegada'){ S.fueraLlego = false; delete S.overrides['papa|'+iso(HOY)]; registrarLapida('overrides', 'papa|'+iso(HOY)); render(); }
   else if (a === 'cal-modo'){ S.calModo = btn.dataset.modo; render(); }
   else if (a === 'sel-dia'){ S.diaSel = btn.dataset.fecha; render();
     var det = document.querySelector('.detalle-dia');
@@ -1629,6 +1629,7 @@ document.addEventListener('click', function(ev){
   }
   else if (a === 'borrar-pendiente'){
     S.pendientes = S.pendientes.filter(function(x){ return x.id !== +btn.dataset.id; });
+    registrarLapida('pendientes', +btn.dataset.id);
     render(); toast('Pendiente borrado');
   }
   else if (a === 'toggle-tarea'){
@@ -1642,6 +1643,7 @@ document.addEventListener('click', function(ev){
   }
   else if (a === 'borrar-tarea'){
     S.tareas = S.tareas.filter(function(x){ return x.id !== +btn.dataset.id; });
+    registrarLapida('tareas', +btn.dataset.id);
     render(); toast('Tarea borrada');
   }
   else if (a === 'filtro-links'){ S.filtroLinks = btn.dataset.filtro; render(); }
@@ -1676,6 +1678,7 @@ document.addEventListener('click', function(ev){
   }
   else if (a === 'borrar-link'){
     S.links = S.links.filter(function(x){ return x.id !== +btn.dataset.id; });
+    registrarLapida('links', +btn.dataset.id);
     render(); toast('Link borrado');
   }
   else if (a === 'nueva-compra'){ S.tab = 'compras'; S.formCompra = true; render();
@@ -1698,6 +1701,7 @@ document.addEventListener('click', function(ev){
   }
   else if (a === 'borrar-compra'){
     S.compras = S.compras.filter(function(x){ return x.id !== +btn.dataset.id; });
+    registrarLapida('compras', +btn.dataset.id);
     render(); toast('Compra borrada');
   }
   else if (a === 'nuevo-gasto'){ S.formGasto = true; render();
@@ -1714,6 +1718,7 @@ document.addEventListener('click', function(ev){
   }
   else if (a === 'borrar-gasto'){
     S.gastos = S.gastos.filter(function(x){ return x.id !== +btn.dataset.id; });
+    registrarLapida('gastos', +btn.dataset.id);
     render(); toast('Gasto borrado');
   }
   else if (a === 'nueva-idea'){ S.formIdea = true; S.nuevaIdea.quien = S.soy; render();
@@ -1741,6 +1746,7 @@ document.addEventListener('click', function(ev){
   }
   else if (a === 'borrar-idea'){
     S.ideas = S.ideas.filter(function(x){ return x.id !== +btn.dataset.id; });
+    registrarLapida('ideas', +btn.dataset.id);
     render(); toast('Idea borrada');
   }
   else if (a === 'nueva-nota'){ S.formNota = true; S.nuevaNota.quien = S.soy; render();
@@ -1768,6 +1774,7 @@ document.addEventListener('click', function(ev){
   }
   else if (a === 'borrar-nota'){
     S.notas = S.notas.filter(function(x){ return x.id !== +btn.dataset.id; });
+    registrarLapida('notas', +btn.dataset.id);
     if (S.editandoNota === +btn.dataset.id) S.editandoNota = null;
     render(); toast('Nota borrada');
   }
@@ -1863,23 +1870,143 @@ if (DUENO){
 
 /* ---------- Guardado compartido (Firebase, el mismo de las demas apps) ---------- */
 var FB_URL = 'https://mi-horario-3746e-default-rtdb.firebaseio.com/calendario-familiar/state.json';
-var CLAVES_DATOS = ['nombres','overrides','fechasFamilia','prep','avisos','rutinas','pendientes','tareas','links','gastos','ideas','categoriasIdeas','notas','compras','tiendasExtra'];
+var CLAVES_DATOS = ['nombres','overrides','fechasFamilia','prep','avisos','rutinas','pendientes','tareas','links','gastos','ideas','categoriasIdeas','notas','compras','tiendasExtra','lapidas'];
 var COLECCIONES = ['pendientes','tareas','links','ideas','notas','compras','gastos'];
+var COLECCIONES_CLAVE = [{k:'rutinas', c:'titulo'}, {k:'prep', c:'label'}];
 var syncListo = false, ultimoHash = '', ultimoTs = 0, guardando = false, timerGuardado = null;
 var descargaOk = false, habiaLocalAlInicio = false;
+var snapshot = null; /* ultimo estado confirmado como sincronizado: base para detectar cambios y estampar _m */
+if (!S.lapidas || typeof S.lapidas !== 'object') S.lapidas = {};
+/* MODO_OFFLINE APAGADO por orden del usuario (23 dic 2026): la app queda
+   SIEMPRE EN LINEA. El arranque NO aplica el respaldo local (iniciar lo
+   salta): los datos se leen del nodo compartido en vivo y ningun estado
+   viejo del aparato puede resucitar nada. El respaldo se sigue escribiendo
+   (registro de cambios sin subir), pero ya no se sirve al abrir.
+   Para reactivar el respaldo sin conexion: poner MODO_OFFLINE = true. */
+var MODO_OFFLINE = false;
 function esVacioTotal(d){
   return COLECCIONES.every(function(k){ return !(d[k] && d[k].length); })
     && !(d.avisos && d.avisos.length) && !(d.fechasFamilia && d.fechasFamilia.length)
     && !(d.rutinas && d.rutinas.length) && !(d.prep && d.prep.length);
 }
-function fusionarRemoto(rem){
-  /* Anti-borrado: lo que ya esta puesto en el remoto NUNCA se pierde al subir.
-     Colecciones unidas por id; avisos y fechas unidos por contenido. */
+
+/* ---------- Lapidas (tombstones): los borrados del usuario mandan ----------
+   La orden de "no eliminar nada" es para House al modificar la app.
+   Si el usuario le pica eliminar DENTRO de la app, el borrado se registra
+   como lapida con su hora, viaja en el propio estado compartido y ninguna
+   fusion, poll, respaldo ni cliente atrasado puede resucitar ese elemento. */
+function lapidasDe(d){
+  return (d && d.lapidas && typeof d.lapidas === 'object') ? d.lapidas : {};
+}
+function hayLapidas(d){
+  var L = lapidasDe(d);
+  return Object.keys(L).some(function(col){ return L[col] && Object.keys(L[col]).length > 0; });
+}
+function estaLapida(col, id){
+  var L = S.lapidas[col];
+  return !!(L && L[String(id)] !== undefined);
+}
+function registrarLapida(col, id){
+  if (!S.lapidas[col] || typeof S.lapidas[col] !== 'object') S.lapidas[col] = {};
+  S.lapidas[col][String(id)] = Date.now();
+  var d = datosActuales();
+  marcarSucio(d); /* el respaldo local queda ya sin el elemento */
+  clearTimeout(timerGuardado);
+  subir(d, hashDatos(d)); /* el borrado se sube de inmediato, sin esperar al ciclo normal */
+}
+function fusionarLapidas(rem){
+  var Lr = lapidasDe(rem);
+  Object.keys(Lr).forEach(function(col){
+    if (!Lr[col] || typeof Lr[col] !== 'object') return;
+    if (!S.lapidas[col] || typeof S.lapidas[col] !== 'object') S.lapidas[col] = {};
+    Object.keys(Lr[col]).forEach(function(id){
+      var ts = +Lr[col][id] || 0;
+      if (!(S.lapidas[col][id] >= ts)) S.lapidas[col][id] = ts;
+    });
+  });
+}
+function purgarLapidas(){
+  /* Quita de S todo lo que tenga lapida: un borrado jamas resucita. */
   COLECCIONES.forEach(function(k){
-    var locales = S[k] || [], ids = {};
-    locales.forEach(function(x){ if (x && x.id !== undefined) ids[x.id] = 1; });
-    (rem[k] || []).forEach(function(x){ if (x && x.id !== undefined && !ids[x.id]) locales.push(x); });
-    S[k] = locales;
+    if (S[k]) S[k] = S[k].filter(function(x){ return !(x && x.id !== undefined && estaLapida(k, x.id)); });
+  });
+  var Lo = S.lapidas.overrides;
+  if (Lo && S.overrides) Object.keys(Lo).forEach(function(kk){ delete S.overrides[kk]; });
+}
+function podarLapidas(){
+  /* Poda solo lapidas de mas de 30 dias cuyo elemento ya no existe en el
+     estado: para entonces ningun cliente vivo puede traerlo de vuelta. */
+  var limite = Date.now() - 30*24*60*60*1000, L = S.lapidas;
+  COLECCIONES.forEach(function(k){
+    if (!L[k]) return;
+    var vivos = {};
+    (S[k] || []).forEach(function(x){ if (x && x.id !== undefined) vivos[String(x.id)] = 1; });
+    Object.keys(L[k]).forEach(function(id){ if ((+L[k][id] || 0) < limite && !vivos[id]) delete L[k][id]; });
+  });
+  if (L.overrides){
+    Object.keys(L.overrides).forEach(function(kk){
+      if ((+L.overrides[kk] || 0) < limite && !(S.overrides && S.overrides[kk])) delete L.overrides[kk];
+    });
+  }
+}
+
+/* ---------- Marca de modificacion (_m): en conflicto gana lo mas reciente ---------- */
+function sinM(x){
+  var c = {};
+  for (var p in x){ if (p !== '_m') c[p] = x[p]; }
+  return c;
+}
+function estamparCambios(){
+  if (!snapshot) return;
+  var ahora = Date.now();
+  COLECCIONES.forEach(function(k){
+    var antes = {};
+    (snapshot[k] || []).forEach(function(x){ if (x && x.id !== undefined) antes[String(x.id)] = JSON.stringify(sinM(x)); });
+    (S[k] || []).forEach(function(x){
+      if (!x || x.id === undefined) return;
+      if (antes[String(x.id)] !== JSON.stringify(sinM(x))) x._m = ahora;
+    });
+  });
+  var ao = snapshot.overrides || {};
+  Object.keys(S.overrides || {}).forEach(function(kk){
+    var v = S.overrides[kk];
+    if (!v || typeof v !== 'object') return;
+    var antes = ao[kk] ? JSON.stringify(sinM(ao[kk])) : undefined;
+    if (antes !== JSON.stringify(sinM(v))) v._m = ahora;
+  });
+  COLECCIONES_CLAVE.forEach(function(cfg){
+    var antes = {};
+    (snapshot[cfg.k] || []).forEach(function(x){ if (x && x[cfg.c] !== undefined) antes[String(x[cfg.c])] = JSON.stringify(sinM(x)); });
+    (S[cfg.k] || []).forEach(function(x){
+      if (!x || x[cfg.c] === undefined) return;
+      if (antes[String(x[cfg.c])] !== JSON.stringify(sinM(x))) x._m = ahora;
+    });
+  });
+}
+
+function fusionarRemoto(rem){
+  /* Fusion que respeta la accion del usuario:
+     - primero se unen las lapidas (lo borrado NO vuelve, venga de donde venga);
+     - colecciones unidas por id y, si el mismo elemento difiere, gana la
+       version con _m mas reciente (antes ganaba siempre la copia local y la
+       edicion del otro se revertia);
+     - overrides unidos por clave con la misma regla y sin claves con lapida;
+     - rutinas/prep unidos por su clave (titulo/label), sin duplicar;
+     - nombres: gana lo que este aparato cambio y, si no, lo remoto;
+     - categorias de ideas y tiendas extra: union simple (nadie pierde las suyas);
+     - avisos y fechas: union por contenido, como antes. */
+  fusionarLapidas(rem);
+  COLECCIONES.forEach(function(k){
+    var porId = {}, orden = [];
+    (S[k] || []).forEach(function(x){ if (x && x.id !== undefined){ var id = String(x.id); if (!porId[id]) orden.push(id); porId[id] = x; } });
+    (rem[k] || []).forEach(function(x){
+      if (!x || x.id === undefined) return;
+      var id = String(x.id);
+      if (estaLapida(k, id)) return;
+      if (!porId[id]){ porId[id] = x; orden.push(id); }
+      else if ((+x._m || 0) > (+porId[id]._m || 0)) porId[id] = x;
+    });
+    S[k] = orden.map(function(id){ return porId[id]; });
   });
   ['avisos','fechasFamilia'].forEach(function(k){
     var locales = S[k] || [], vistos = {};
@@ -1887,7 +2014,41 @@ function fusionarRemoto(rem){
     var nuevos = (rem[k] || []).filter(function(x){ return !vistos[JSON.stringify(x)]; });
     S[k] = k === 'avisos' ? nuevos.concat(locales) : locales.concat(nuevos);
   });
+  var ov = {};
+  Object.keys(S.overrides || {}).forEach(function(kk){ ov[kk] = S.overrides[kk]; });
+  Object.keys(rem.overrides || {}).forEach(function(kk){
+    if (estaLapida('overrides', kk)) return;
+    var rv = rem.overrides[kk];
+    if (!ov[kk] || (rv && typeof rv === 'object' && (+rv._m || 0) > (+(ov[kk] && ov[kk]._m) || 0))) ov[kk] = rv;
+  });
+  S.overrides = ov;
+  if (rem.nombres){
+    ['papa','mama'].forEach(function(q){
+      var cambioLocal = snapshot && snapshot.nombres && S.nombres[q] !== snapshot.nombres[q];
+      if (!cambioLocal && rem.nombres[q] !== undefined) S.nombres[q] = rem.nombres[q];
+    });
+  }
+  COLECCIONES_CLAVE.forEach(function(cfg){
+    var porClave = {}, orden = [];
+    (S[cfg.k] || []).forEach(function(x){ if (x && x[cfg.c] !== undefined){ var id = String(x[cfg.c]); if (!porClave[id]) orden.push(id); porClave[id] = x; } });
+    (rem[cfg.k] || []).forEach(function(x){
+      if (!x || x[cfg.c] === undefined) return;
+      var id = String(x[cfg.c]);
+      if (!porClave[id]){ porClave[id] = x; orden.push(id); }
+      else if ((+x._m || 0) > (+porClave[id]._m || 0)) porClave[id] = x;
+    });
+    S[cfg.k] = orden.map(function(id){ return porClave[id]; });
+  });
+  var cats = {}, ordenC = [];
+  (S.categoriasIdeas || []).forEach(function(c){ if (c && c.key !== undefined && !cats[c.key]){ cats[c.key] = c; ordenC.push(c.key); } });
+  (rem.categoriasIdeas || []).forEach(function(c){ if (c && c.key !== undefined && !cats[c.key]){ cats[c.key] = c; ordenC.push(c.key); } });
+  S.categoriasIdeas = ordenC.map(function(kk){ return cats[kk]; });
+  var te = (S.tiendasExtra || []).slice();
+  (rem.tiendasExtra || []).forEach(function(t){ if (te.indexOf(t) < 0) te.push(t); });
+  S.tiendasExtra = te;
+  purgarLapidas();
   ajustarSigId();
+  snapshot = JSON.parse(JSON.stringify(datosActuales()));
 }
 
 function datosActuales(){ var d = {}; CLAVES_DATOS.forEach(function(k){ d[k] = S[k]; }); return d; }
@@ -1904,14 +2065,20 @@ function ajustarSigId(){
 }
 function aplicarDatos(d){
   CLAVES_DATOS.forEach(function(k){ if (d[k] !== undefined) S[k] = d[k]; });
+  if (!S.lapidas || typeof S.lapidas !== 'object') S.lapidas = {};
+  purgarLapidas();
   ajustarSigId();
   if (DUENO) S.soy = DUENO;
+  snapshot = JSON.parse(JSON.stringify(datosActuales()));
 }
 function guardarLocal(d){ try { localStorage.setItem('calfam-local', JSON.stringify(d)); } catch(e){} }
 function leerLocal(){ try { var t = localStorage.getItem('calfam-local'); return t ? JSON.parse(t) : null; } catch(e){ return null; } }
 function marcarSucio(d){ guardarLocal(d); try { localStorage.setItem('calfam-sucio', '1'); } catch(e){} }
 function estaSucio(){ try { return localStorage.getItem('calfam-sucio') === '1'; } catch(e){ return false; } }
 function programarGuardado(){
+  purgarLapidas();
+  estamparCambios();
+  podarLapidas();
   var d = datosActuales(), h = hashDatos(d);
   if (h !== ultimoHash) marcarSucio(d);
   if (!syncListo) return;
@@ -1920,6 +2087,7 @@ function programarGuardado(){
   timerGuardado = setTimeout(function(){ subir(d, h); }, 700);
 }
 function subir(d, h){
+  if (!d || !h){ programarGuardado(); return; }
   if (!descargaOk && !habiaLocalAlInicio){
     /* Sin haber leido el remoto y sin respaldo local previo: no se sube nada
        (un estado vacio o viejo podria pisar lo que puso el otro). Se reintenta. */
@@ -1927,19 +2095,57 @@ function subir(d, h){
     return;
   }
   if (guardando){ clearTimeout(timerGuardado); timerGuardado = setTimeout(programarGuardado, 1000); return; }
-  guardando = true;
-  var payload = JSON.parse(h);
-  if (esVacioTotal(payload) && ultimoHash !== ''){
-    /* Anti-borrado: jamas pisar el nodo compartido con un estado vacio. */
-    guardando = false;
+  if (esVacioTotal(d) && ultimoHash !== '' && !hayLapidas(d)){
+    /* Anti-borrado: jamas pisar el nodo compartido con un estado vacio SIN
+       lapidas (seria un cliente roto o sin leer). Si el usuario borro todo a
+       proposito, el estado trae lapidas y el borrado SI se sube y persiste. */
     return;
   }
-  payload._ts = Date.now(); payload._origen = CLIENTE_ID;
-  fetch(FB_URL, {method:'PUT', body: JSON.stringify(payload)}).then(function(r){ return r.json(); }).then(function(){
-    ultimoHash = h; ultimoTs = payload._ts; guardarLocal(d);
-    try { localStorage.setItem('calfam-sucio', '0'); } catch(e){}
-    guardando = false;
-  }).catch(function(){ guardando = false; guardarLocal(d); });
+  guardando = true;
+  /* Leer-fusionar-escribir con ETag: antes de subir se baja lo ultimo del
+     nodo y se fusiona (lapidas + _m). Sin esto, dos aparatos que suben casi
+     a la vez se pisaban con el estado completo y lo del otro se perdia.
+     El if-match hace que, si el otro subio entre mi lectura y mi escritura,
+     el servidor rechace (412) y se reintente ya fusionado: nadie pisa a nadie. */
+  fetch(FB_URL, {headers:{'X-Firebase-ETag':'true'}}).then(function(r){
+    var etag = (r.headers && r.headers.get) ? r.headers.get('ETag') : null;
+    return r.json().then(function(rem){ return {rem:rem, etag:etag}; });
+  }).then(function(res){
+    var huboFusion = false;
+    if (res.rem){
+      var copia = {}; CLAVES_DATOS.forEach(function(k){ if (res.rem[k] !== undefined) copia[k] = res.rem[k]; });
+      if (hashDatos(copia) !== (snapshot ? hashDatos(snapshot) : '')){ fusionarRemoto(copia); huboFusion = true; }
+    }
+    var d2 = datosActuales(), h2 = hashDatos(d2);
+    if (esVacioTotal(d2) && ultimoHash !== '' && !hayLapidas(d2)){ guardando = false; return; }
+    var payload = JSON.parse(h2);
+    payload._ts = Date.now(); payload._origen = CLIENTE_ID;
+    var opts = {method:'PUT', body: JSON.stringify(payload)};
+    if (res.etag) opts.headers = {'if-match': res.etag};
+    return fetch(FB_URL, opts).then(function(r){
+      if (res.etag && r.status === 412){
+        /* El otro aparato subio en el camino: no se pisa; se re-fusiona y se reintenta. */
+        guardando = false;
+        programarGuardado();
+        return;
+      }
+      return r.json().then(function(){
+        ultimoHash = h2; ultimoTs = payload._ts; snapshot = JSON.parse(h2);
+        guardarLocal(d2);
+        guardando = false;
+        if (huboFusion) render();
+        var hAhora = hashDatos(datosActuales());
+        if (hAhora === h2){
+          try { localStorage.setItem('calfam-sucio', '0'); } catch(e){}
+        } else {
+          /* Hubo cambios mientras se subia: NO se marca limpio ni se guarda el
+             respaldo viejo encima; lo nuevo sigue sucio y se sube enseguida. */
+          try { localStorage.setItem('calfam-sucio', '1'); } catch(e){}
+          programarGuardado();
+        }
+      });
+    });
+  }).catch(function(){ guardando = false; guardarLocal(datosActuales()); });
 }
 function formularioAbierto(){
   return S.formPendiente || S.formTarea || S.formLink || S.formCompra || S.formGasto || S.formIdea || S.formNota || S.editandoNota || S.editandoNombre;
@@ -1955,8 +2161,8 @@ function bajarDatos(esInicial){
     var h = hashDatos(copia);
     if (esInicial) syncListo = true;
     if (h === ultimoHash){ ultimoTs = d._ts || ultimoTs; return; }
-    if (d._origen === CLIENTE_ID) { ultimoTs = d._ts || ultimoTs; ultimoHash = h; return; }
-    if (estaSucio()){ fusionarRemoto(copia); ultimoHash = ''; guardarLocal(datosActuales()); render(); programarGuardado(); return; } /* cambios locales sin subir: se fusiona lo remoto (nada se pierde) y se sube todo junto */
+    if (d._origen === CLIENTE_ID) { ultimoTs = d._ts || ultimoTs; ultimoHash = h; snapshot = JSON.parse(h); return; }
+    if (estaSucio()){ fusionarRemoto(copia); ultimoHash = ''; guardarLocal(datosActuales()); render(); programarGuardado(); return; } /* cambios locales sin subir: se fusiona lo remoto respetando lapidas y se sube todo junto */
     if (!esInicial && formularioAbierto()) return; /* no interrumpir mientras alguien escribe */
     aplicarDatos(copia);
     ultimoHash = h; ultimoTs = d._ts || Date.now();
@@ -2111,7 +2317,7 @@ document.addEventListener('input', function(ev){
 }, true);
 
 /* ---------- Arranque ---------- */
-var VERSION_PAGINA = 'v5-20261223';
+var VERSION_PAGINA = 'v6-20261223';
 (function revisarVersion(){
   fetch(location.pathname + '?rev=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
     var m = t.match(/VERSION_PAGINA = '([^']+)'/);
@@ -2124,19 +2330,27 @@ var VERSION_PAGINA = 'v5-20261223';
 window.addEventListener('pagehide', function(){
   if (!estaSucio()) return;
   var payload = datosActuales();
-  if (esVacioTotal(payload) && ultimoHash !== '') return;
+  if (esVacioTotal(payload) && ultimoHash !== '' && !hayLapidas(payload)) return;
   payload._ts = Date.now(); payload._origen = CLIENTE_ID;
   try { fetch(FB_URL, {method:'PUT', body: JSON.stringify(payload), keepalive:true}); } catch(e){}
 });
 (function iniciar(){
-  var local = leerLocal();
-  habiaLocalAlInicio = !!local;
-  if (local){ aplicarDatos(local); ultimoHash = hashDatos(datosActuales()); }
+  if (MODO_OFFLINE){ /* respaldo local al abrir: solo si el modo sin conexion vuelve a activarse */
+    var local = leerLocal();
+    habiaLocalAlInicio = !!local;
+    if (local){ aplicarDatos(local); ultimoHash = hashDatos(datosActuales()); }
+  } else {
+    /* Siempre en linea: los datos vienen del nodo en vivo. Del respaldo SOLO
+       se rescatan las lapidas (borrados hechos sin conexion que aun no
+       subian): un borrado del usuario no se pierde ni recargando la pagina. */
+    var respaldo = leerLocal();
+    if (respaldo && respaldo.lapidas && typeof respaldo.lapidas === 'object') S.lapidas = respaldo.lapidas;
+  }
   render();
   bajarDatos(true);
   setInterval(function(){ bajarDatos(false); }, 12000);
   document.addEventListener('visibilitychange', function(){ if (!document.hidden) bajarDatos(false); });
 })();
 </script>
-<script>addEventListener('online',function(){try{subir()}catch(e){}try{bajarDatos(false)}catch(e){}});</script></body>
+<script>addEventListener('online',function(){try{programarGuardado()}catch(e){}try{bajarDatos(false)}catch(e){}});</script></body>
 </html>

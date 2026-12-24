@@ -67,7 +67,12 @@ footer{text-align:center;font-family:'DM Serif Display',Georgia,serif;font-style
 'use strict';
 const DB='https://mi-horario-3746e-default-rtdb.firebaseio.com/app-francisco-pagos-negocio/state.json';
 const KEY='francisco_pagos_negocio_v1';
-let state; try{state=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+/* MODO_OFFLINE apagado por orden del usuario (23 dic 2026): la app queda SIEMPRE EN LINEA.
+   El estado inicial NO se lee del respaldo local: se arranca en blanco y pull() lo llena
+   del nodo compartido en vivo. El respaldo se sigue escribiendo (changed/pull) pero ya no
+   se sirve al abrir. Para reactivar el modo sin conexion, poner MODO_OFFLINE = true. */
+const MODO_OFFLINE=false;
+let state; if(MODO_OFFLINE){try{state=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
 if(!state||typeof state!=='object'||Array.isArray(state))state={};
 if(!Array.isArray(state.items))state.items=[];
 if(!state.updatedAt)state.updatedAt=0;
