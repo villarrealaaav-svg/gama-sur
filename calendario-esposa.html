@@ -37,10 +37,6 @@
   @media(min-width:1200px){.wrap{padding:0 24px 124px}}
   @media(min-width:1600px){.wrap{padding:0 32px 130px}}
 
-  /* Aviso de prueba */
-  .aviso-prueba{background:#FBEBC8;color:#4A3600;border-bottom:2px solid #EBCB7E;text-align:center;padding:10px 16px;font-size:14px;line-height:1.45}
-  .aviso-prueba strong{color:#8A5A00;letter-spacing:.02em}
-
   /* Barra inferior fija: solo la navegación de pestañas */
   .barra-inferior{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--papel);
     border-top:1.5px solid var(--borde);box-shadow:0 -6px 18px rgba(90,62,43,.18);
@@ -403,7 +399,6 @@
      En celular (menos de 1100px) nada cambia. */
   @media(min-width:1100px){
     body{font-size:calc(15px + .3vw)}
-    .aviso-prueba{font-size:clamp(15px,1.05vw,19px)}
     .chip-pendientes{font-size:clamp(16px,1.15vw,21px);padding:11px 18px}
     .chip-gastos{font-size:clamp(16px,1.15vw,21px);padding:11px 18px}
     .btn-nuevo{font-size:clamp(16px,1.1vw,21px);min-height:54px}
@@ -510,20 +505,42 @@
   .fila-agregar{display:flex;gap:8px}
   .fila-agregar input{flex:1;min-width:0}
   .fila-agregar button{flex:none}
+  /* ===== Menu lateral escondible, cinta de aviso y Hoy ordenado (sin barra inferior) ===== */
+  .wrap{padding-bottom:92px}
+  .btn-menu-flotante{position:fixed;right:16px;bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:120;width:58px;height:58px;min-height:58px;border-radius:50%;background:var(--marino);color:#F5EDE0;border:none;box-shadow:0 8px 22px rgba(31,46,69,.35);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  .btn-menu-flotante:active{transform:scale(.95)}
+  .fondo-menu{position:fixed;inset:0;background:rgba(31,46,69,.45);z-index:140;opacity:0;pointer-events:none;transition:opacity .25s}
+  .fondo-menu.visible{opacity:1;pointer-events:auto}
+  .panel-menu{position:fixed;top:0;right:0;height:100%;height:100dvh;width:min(302px,86vw);background:var(--papel);z-index:150;box-shadow:-10px 0 30px rgba(31,46,69,.25);transform:translateX(106%);transition:transform .28s ease;display:flex;flex-direction:column;padding:16px 14px calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));box-sizing:border-box}
+  .panel-menu.abierto{transform:translateX(0)}
+  .panel-cab{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .panel-cab span{font-size:18px;font-weight:bold;color:var(--marino)}
+  .btn-cerrar-menu{background:var(--crema);border:1.5px solid var(--borde);border-radius:50%;width:42px;height:42px;min-height:42px;font-size:16px;color:var(--cafe);cursor:pointer;flex:none;padding:0}
+  .panel-menu nav.tabs{display:flex;flex-direction:column;gap:8px;overflow-y:auto;margin:0}
+  .panel-menu nav.tabs button{flex-direction:row;justify-content:flex-start;gap:11px;padding:12px 14px;font-size:16px;min-height:52px;text-align:left}
+  .cinta-aviso{position:fixed;top:0;left:0;right:0;z-index:300;background:#1F2E45;color:#F5EDE0;display:none;align-items:center;gap:10px;padding:10px 14px;box-shadow:0 6px 18px rgba(31,46,69,.35);font-size:15px;line-height:1.35}
+  .cinta-aviso.visible{display:flex}
+  .cinta-aviso .avatar{flex:none}
+  .cinta-aviso p{margin:0;flex:1;min-width:0}
+  .cinta-aviso .hora{opacity:.75;font-size:12.5px}
+  .btn-cinta-x{background:transparent;border:none;color:#F5EDE0;font-size:17px;cursor:pointer;flex:none;min-height:40px;width:40px;padding:0}
+  .aviso-fijable{cursor:pointer;border-radius:12px}
+  .aviso-fijable:active{background:var(--crema)}
 </style>
 </head>
 <body>
-<div class="aviso-prueba"><strong>Versión en blanco, lista para empezar.</strong><br>
-  Todas las secciones están libres: agreguen sus pendientes, tareas, links, gastos, ideas y notas. Los cambios se quedan solo en este teléfono.</div>
-
 <div class="wrap">
   <main id="contenido"></main>
   <footer>Muestra de <b>Limitless Systems</b> · Calendario y pendientes para Francisco y su esposa.<br>
     El hijo no usa la app: aparece solo como contexto en tareas.</footer>
 </div>
-<div class="barra-inferior">
+<button class="btn-menu-flotante" id="btn-menu" aria-label="Abrir menu de secciones" title="Secciones"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+<div class="fondo-menu" id="fondo-menu"></div>
+<aside class="panel-menu" id="panel-menu" aria-hidden="true">
+  <div class="panel-cab"><span>Secciones</span><button class="btn-cerrar-menu" id="btn-cerrar-menu" aria-label="Cerrar menu">&#10005;</button></div>
   <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
-</div>
+</aside>
+<div class="cinta-aviso" id="cinta-aviso" role="status"></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -1543,7 +1560,7 @@ document.addEventListener('click', function(ev){
   else if (a === 'guardar-nombre'){
     var v = document.getElementById('input-nombre').value.trim();
     if (v) S.nombres[btn.dataset.quien] = v;
-    S.editandoNombre = null; render(); toast('Nombre guardado en este teléfono');
+    S.editandoNombre = null; render(); toast('Nombre guardado');
   }
   else if (a === 'soy'){ S.soy = btn.dataset.quien; render(); }
   else if (a === 'aviso-rapido'){
@@ -1848,6 +1865,29 @@ var FB_URL = 'https://mi-horario-3746e-default-rtdb.firebaseio.com/calendario-fa
 var CLAVES_DATOS = ['nombres','overrides','fechasFamilia','prep','avisos','rutinas','pendientes','tareas','links','gastos','ideas','categoriasIdeas','notas','compras','tiendasExtra'];
 var COLECCIONES = ['pendientes','tareas','links','ideas','notas','compras','gastos'];
 var syncListo = false, ultimoHash = '', ultimoTs = 0, guardando = false, timerGuardado = null;
+var descargaOk = false, habiaLocalAlInicio = false;
+function esVacioTotal(d){
+  return COLECCIONES.every(function(k){ return !(d[k] && d[k].length); })
+    && !(d.avisos && d.avisos.length) && !(d.fechasFamilia && d.fechasFamilia.length)
+    && !(d.rutinas && d.rutinas.length) && !(d.prep && d.prep.length);
+}
+function fusionarRemoto(rem){
+  /* Anti-borrado: lo que ya esta puesto en el remoto NUNCA se pierde al subir.
+     Colecciones unidas por id; avisos y fechas unidos por contenido. */
+  COLECCIONES.forEach(function(k){
+    var locales = S[k] || [], ids = {};
+    locales.forEach(function(x){ if (x && x.id !== undefined) ids[x.id] = 1; });
+    (rem[k] || []).forEach(function(x){ if (x && x.id !== undefined && !ids[x.id]) locales.push(x); });
+    S[k] = locales;
+  });
+  ['avisos','fechasFamilia'].forEach(function(k){
+    var locales = S[k] || [], vistos = {};
+    locales.forEach(function(x){ vistos[JSON.stringify(x)] = 1; });
+    var nuevos = (rem[k] || []).filter(function(x){ return !vistos[JSON.stringify(x)]; });
+    S[k] = k === 'avisos' ? nuevos.concat(locales) : locales.concat(nuevos);
+  });
+  ajustarSigId();
+}
 
 function datosActuales(){ var d = {}; CLAVES_DATOS.forEach(function(k){ d[k] = S[k]; }); return d; }
 function hashDatos(d){ return JSON.stringify(d); }
@@ -1879,9 +1919,20 @@ function programarGuardado(){
   timerGuardado = setTimeout(function(){ subir(d, h); }, 700);
 }
 function subir(d, h){
+  if (!descargaOk && !habiaLocalAlInicio){
+    /* Sin haber leido el remoto y sin respaldo local previo: no se sube nada
+       (un estado vacio o viejo podria pisar lo que puso el otro). Se reintenta. */
+    bajarDatos(false);
+    return;
+  }
   if (guardando){ clearTimeout(timerGuardado); timerGuardado = setTimeout(programarGuardado, 1000); return; }
   guardando = true;
   var payload = JSON.parse(h);
+  if (esVacioTotal(payload) && ultimoHash !== ''){
+    /* Anti-borrado: jamas pisar el nodo compartido con un estado vacio. */
+    guardando = false;
+    return;
+  }
   payload._ts = Date.now(); payload._origen = CLIENTE_ID;
   fetch(FB_URL, {method:'PUT', body: JSON.stringify(payload)}).then(function(r){ return r.json(); }).then(function(){
     ultimoHash = h; ultimoTs = payload._ts; guardarLocal(d);
@@ -1894,6 +1945,7 @@ function formularioAbierto(){
 }
 function bajarDatos(esInicial){
   fetch(FB_URL).then(function(r){ return r.json(); }).then(function(d){
+    descargaOk = true;
     if (!d){
       if (esInicial){ syncListo = true; ultimoHash = ''; programarGuardado(); }
       return;
@@ -1903,7 +1955,7 @@ function bajarDatos(esInicial){
     if (esInicial) syncListo = true;
     if (h === ultimoHash){ ultimoTs = d._ts || ultimoTs; return; }
     if (d._origen === CLIENTE_ID) { ultimoTs = d._ts || ultimoTs; ultimoHash = h; return; }
-    if (estaSucio()){ programarGuardado(); return; } /* hay cambios locales sin subir: primero se suben */
+    if (estaSucio()){ fusionarRemoto(copia); ultimoHash = ''; guardarLocal(datosActuales()); render(); programarGuardado(); return; } /* cambios locales sin subir: se fusiona lo remoto (nada se pierde) y se sube todo junto */
     if (!esInicial && formularioAbierto()) return; /* no interrumpir mientras alguien escribe */
     aplicarDatos(copia);
     ultimoHash = h; ultimoTs = d._ts || Date.now();
@@ -1955,7 +2007,70 @@ render = function(){
   renderOriginal();
   pintarIdentidad();
   programarGuardado();
+  prepararHoy();
 };
+
+/* ---------- Menu lateral escondible ---------- */
+function abrirMenu(){
+  var p = document.getElementById('panel-menu');
+  if (p){ p.classList.add('abierto'); p.setAttribute('aria-hidden', 'false'); }
+  var f = document.getElementById('fondo-menu');
+  if (f) f.classList.add('visible');
+}
+function cerrarMenu(){
+  var p = document.getElementById('panel-menu');
+  if (p){ p.classList.remove('abierto'); p.setAttribute('aria-hidden', 'true'); }
+  var f = document.getElementById('fondo-menu');
+  if (f) f.classList.remove('visible');
+}
+
+/* ---------- Hoy: tarjetas vacias hasta abajo (solo reordenar; nada se oculta ni se borra) ---------- */
+function prepararHoy(){
+  if (S.tab !== 'hoy') return;
+  var tablero = document.querySelector('#contenido .tablero');
+  if (tablero){
+    tablero.querySelectorAll('section.tarjeta').forEach(function(t){
+      t.style.order = t.querySelector('.vacio') ? '2' : '1';
+    });
+  }
+  var ai = 0;
+  document.querySelectorAll('#contenido .aviso-feed').forEach(function(fila){
+    if (!fila.querySelector('.avatar')) return; /* solo los avisos entre ustedes */
+    fila.classList.add('aviso-fijable');
+    fila.dataset.avisoI = ai++;
+    fila.title = 'Toca para fijar este aviso arriba por 5 minutos';
+  });
+}
+
+/* ---------- Aviso fijado arriba 5 minutos (solo despliegue: no toca el estado compartido) ---------- */
+var cintaTimer = null;
+function fijarAviso(i){
+  var a = S.avisos[i];
+  if (!a) return;
+  var cinta = document.getElementById('cinta-aviso');
+  if (!cinta) return;
+  cinta.innerHTML = '<span class="avatar ' + a.quien + '">' + esc(S.nombres[a.quien].charAt(0).toUpperCase()) + '</span>'
+    + '<p><b>' + esc(S.nombres[a.quien]) + ':</b> ' + esc(a.texto) + (a.hora ? '<br><span class="hora">' + esc(a.hora) + '</span>' : '') + '</p>'
+    + '<button class="btn-cinta-x" id="btn-cinta-x" aria-label="Quitar aviso fijado">&#10005;</button>';
+  cinta.classList.add('visible');
+  clearTimeout(cintaTimer);
+  cintaTimer = setTimeout(function(){ cinta.classList.remove('visible'); }, 300000); /* 5 minutos */
+}
+function ocultarCinta(){
+  var cinta = document.getElementById('cinta-aviso');
+  if (cinta) cinta.classList.remove('visible');
+  clearTimeout(cintaTimer);
+}
+document.addEventListener('click', function(ev){
+  var t = ev.target;
+  if (!t.closest) return;
+  if (t.closest('#btn-menu')){ abrirMenu(); return; }
+  if (t.closest('#btn-cerrar-menu') || t.closest('#fondo-menu')){ cerrarMenu(); return; }
+  if (t.closest('#btn-cinta-x')){ ocultarCinta(); return; }
+  if (t.closest('#tabs')){ cerrarMenu(); return; }
+  var fila = t.closest('.aviso-fijable');
+  if (fila) fijarAviso(+fila.dataset.avisoI);
+});
 
 /* ---------- Candado (segunda capa): cada quien decide y modifica solo lo suyo ---------- */
 document.addEventListener('click', function(ev){
@@ -1995,7 +2110,7 @@ document.addEventListener('input', function(ev){
 }, true);
 
 /* ---------- Arranque ---------- */
-var VERSION_PAGINA = 'v4-20261223';
+var VERSION_PAGINA = 'v5-20261223';
 (function revisarVersion(){
   fetch(location.pathname + '?rev=' + Date.now(), {cache:'no-store'}).then(function(r){ return r.text(); }).then(function(t){
     var m = t.match(/VERSION_PAGINA = '([^']+)'/);
@@ -2008,11 +2123,13 @@ var VERSION_PAGINA = 'v4-20261223';
 window.addEventListener('pagehide', function(){
   if (!estaSucio()) return;
   var payload = datosActuales();
+  if (esVacioTotal(payload) && ultimoHash !== '') return;
   payload._ts = Date.now(); payload._origen = CLIENTE_ID;
   try { fetch(FB_URL, {method:'PUT', body: JSON.stringify(payload), keepalive:true}); } catch(e){}
 });
 (function iniciar(){
   var local = leerLocal();
+  habiaLocalAlInicio = !!local;
   if (local){ aplicarDatos(local); ultimoHash = hashDatos(datosActuales()); }
   render();
   bajarDatos(true);
