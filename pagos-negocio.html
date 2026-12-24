@@ -43,7 +43,8 @@ input,select{width:100%;font:inherit;font-size:1rem;padding:.75rem;border:1px so
 .btn-cancel{background:var(--card);border:1px solid var(--line);color:var(--ink-soft);padding:.85rem 1.1rem}
 footer{text-align:center;font-family:'DM Serif Display',Georgia,serif;font-style:italic;color:var(--ink-muted);padding:2rem 0 0}
 @media(min-width:700px){.wrap{max-width:900px;padding:0 2rem 3rem}h1{font-size:3.2rem}}
-</style></head><body><div class="wrap">
+</style><script src="modo-obra.js"></script>
+</head><body><div class="wrap">
 <header><a class="back" href="negocios.html">‹ Negocios</a>
 <div class="kicker">Francisco Cab · Negocios</div><h1>Pagos de <em>negocio</em></h1><p class="sub">Pagos a proveedores y anticipos por obra, con su fecha de vencimiento. Esto es aparte del Control de oficina (asistencia y pago de personal).</p>
 <nav aria-label="Francisco Cab"><a href="index.html">Inicio</a><a href="negocios.html">Negocios</a><a href="calendario-francisco.html">Casa</a><a href="personal.html">Personal</a></nav>
@@ -133,4 +134,4 @@ async function pull(){
 render();pull();setInterval(pull,12000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(dirty)push()}else pull()});
 addEventListener('pagehide',()=>{if(dirty)push()});
-</script><script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}))}</script></body></html>
+</script><script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}))}</script><script>addEventListener('online',function(){try{push()}catch(e){}try{pull()}catch(e){}});</script></body></html>

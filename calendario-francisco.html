@@ -527,6 +527,7 @@
   .aviso-fijable{cursor:pointer;border-radius:12px}
   .aviso-fijable:active{background:var(--crema)}
 </style>
+<script src="modo-obra.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -2137,5 +2138,5 @@ window.addEventListener('pagehide', function(){
   document.addEventListener('visibilitychange', function(){ if (!document.hidden) bajarDatos(false); });
 })();
 </script>
-</body>
+<script>addEventListener('online',function(){try{subir()}catch(e){}try{bajarDatos(false)}catch(e){}});</script></body>
 </html>

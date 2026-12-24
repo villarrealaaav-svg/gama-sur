@@ -36,12 +36,24 @@ footer{text-align:center;font-family:'DM Serif Display',Georgia,serif;font-style
 @media(min-width:700px){.wrap{max-width:900px;padding:0 2rem 3rem}.grid{grid-template-columns:1fr 1fr}h1{font-size:3.2rem}}
 @media(min-width:1100px){.wrap{max-width:1240px}body{font-size:17px}.grid{grid-template-columns:repeat(3,1fr)}h1{font-size:3.8rem}.sub{font-size:1rem}}
 .install{margin:0 0 1.4rem;background:#1e3a5f;color:#fff;border-radius:var(--radius);padding:1rem 1.15rem}.install button{background:#fff;color:#1e3a5f;border:0;border-radius:var(--pill);padding:.7rem 1.2rem;font:inherit;font-weight:700;font-size:.95rem;cursor:pointer}.install p{font-size:.85rem;margin-top:.55rem;color:#dbeafe}.fc-clock{width:100%;text-align:center;font-variant-numeric:tabular-nums;font-weight:700;color:#1e3a5f;letter-spacing:.04em;margin:0 auto .9rem;font-size:clamp(1.35rem,5vw,2rem);line-height:1.1}.fc-clock small{display:block;font-size:.62rem;letter-spacing:.22em;text-transform:uppercase;color:#6b6760;font-weight:700;margin-bottom:.25rem}
-</style></head><body><div class="wrap">
+.venc{margin:0 0 1.2rem}
+.venc-row,.q-row{display:flex;align-items:center;gap:.7rem;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:.8rem 1rem;text-decoration:none;color:inherit;margin-bottom:.5rem}
+.venc-t,.q-t{flex:1;min-width:0}
+.venc-t b,.q-t b{display:block;font-size:.98rem}
+.venc-t small,.q-t small{color:var(--ink-soft);font-size:.78rem}
+.chip{font-size:.66rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:.28rem .6rem;border-radius:var(--pill);flex-shrink:0}
+.chip.bad{background:#fee2e2;color:#b91c1c}.chip.warn{background:#fef3c7;color:#92400e}.chip.ok{background:#dcfce7;color:#15803d}
+.buscador{margin:0 0 1.2rem}
+.buscador input{width:100%;font:inherit;font-size:1rem;padding:.85rem 1rem;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+.qempty{font-size:.88rem;color:var(--ink-muted);padding:.6rem 0}
+#qRes{margin-top:.6rem}
+</style><script src="modo-obra.js"></script>
+</head><body><div class="wrap">
 <header>
 <div class="fc-clock" aria-label="Hora actual"><small>Hora</small><span id="fcClock">--:--:--</span></div>
 <div class="kicker">Francisco Cab</div><h1>Francisco <em>Cab</em></h1><p class="sub">Su espacio completo: hogar y negocios en un solo lugar.</p>
 <nav aria-label="Francisco Cab"><a href="index.html" class="activo">Inicio</a><a href="negocios.html">Negocios</a><a href="calendario-francisco.html">Casa</a><a href="personal.html">Personal</a></nav></header>
-<div class="install" id="installBox" hidden><button id="installBtn" type="button">📲 Instalar Francisco Cab</button><p>Instálala en tu cel para abrirla como app, desde su icono.</p></div><div class="install" id="installHelp" hidden><p style="margin:0">Para instalarla: abre este link en <b>Chrome</b>, toca el menú <b>⋮</b> y elige <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</p></div><p class="label">Categorías</p><div class="grid"><a class="card" href="negocios.html"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg></div><div class="info"><div class="name"><em>Negocios</em></div><div class="desc">Gama Sur, Cuantificador Makros y control de negocios</div></div><span class="arrow">›</span></a><a class="card" href="calendario-francisco.html"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div><div class="info"><div class="name"><em>Casa</em></div><div class="desc">Su calendario personal: entra directo</div></div><span class="arrow">›</span></a><a class="card" href="personal.html"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></div><div class="info"><div class="name"><em>Personal</em></div><div class="desc">Sus pagos, carros, documentos, notas, fechas y salud</div></div><span class="arrow">›</span></a></div><p class="label">Lo que sigue</p><div class="note">Espacio listo para crecer por categorías. Aquí se irán sumando las herramientas y controles que Francisco Cab necesite, sin datos de ejemplo inventados.</div>
+<div class="install" id="installBox" hidden><button id="installBtn" type="button">📲 Instalar Francisco Cab</button><p>Instálala en tu cel para abrirla como app, desde su icono.</p></div><div class="install" id="installHelp" hidden><p style="margin:0">Para instalarla: abre este link en <b>Chrome</b>, toca el menú <b>⋮</b> y elige <b>Instalar app</b> o <b>Agregar a pantalla principal</b>.</p></div><div id="vencBox" class="venc" hidden><p class="label" style="margin-top:0">Vencimientos · vencidos y próximos 7 días</p><div id="vencList"></div></div><div class="buscador"><label class="label" for="qGlobal" style="margin-top:0">Buscar en todo</label><input id="qGlobal" type="search" placeholder="🔍 Contactos, clientes, notas, pagos, documentos…" autocomplete="off"><div id="qRes"></div></div><p class="label">Categorías</p><div class="grid"><a class="card" href="negocios.html"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg></div><div class="info"><div class="name"><em>Negocios</em></div><div class="desc">Gama Sur, Cuantificador Makros y control de negocios</div></div><span class="arrow">›</span></a><a class="card" href="calendario-francisco.html"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div><div class="info"><div class="name"><em>Casa</em></div><div class="desc">Su calendario personal: entra directo</div></div><span class="arrow">›</span></a><a class="card" href="personal.html"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></div><div class="info"><div class="name"><em>Personal</em></div><div class="desc">Sus pagos, carros, documentos, notas, fechas y salud</div></div><span class="arrow">›</span></a></div><p class="label">Lo que sigue</p><div class="note">Espacio listo para crecer por categorías. Aquí se irán sumando las herramientas y controles que Francisco Cab necesite, sin datos de ejemplo inventados.</div>
 <footer>Francisco <em>Cab</em></footer></div><script>
 if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
 let deferredInstall=null;const iBox=document.getElementById('installBox'),iHelp=document.getElementById('installHelp'),iBtn=document.getElementById('installBtn');
@@ -50,4 +62,76 @@ if(!standalone){iHelp.hidden=false}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;iBox.hidden=false;iHelp.hidden=true});
 iBtn.addEventListener('click',async()=>{if(!deferredInstall)return;deferredInstall.prompt();await deferredInstall.userChoice;deferredInstall=null;iBox.hidden=true});
 addEventListener('appinstalled',()=>{iBox.hidden=true;iHelp.hidden=true});
-</script><script type="application/json" id="gs-notas">{"version": "2026-12-19", "ultimo_cambio": "Icono PWA con logotipo Gama Sur, cache v8, leyes: guardado solo cambio real, telefono primero, sin scroll horizontal", "ordenes": ["logotipo dentro de la app no se toca, solo icono instalada", "diseno aprobado no cambia", "datos sagrados, sin ejemplos"], "arquitectura": "Francisco Cab/Gama Sur azul, PWA manifest+SW network-first, pagina general", "pendientes": ["renombrar repo a francisco-cab solo Alonso en GitHub Settings"], "riesgos": ["sin login en repo publico", "Android puede tardar en refrescar icono instalado; reinstalar desde link sin perder datos sincronizados"]}</script><script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}))}</script><script>(()=>{const el=document.getElementById('fcClock');const fmt=new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true});const tick=()=>{el.textContent=fmt.format(new Date())};tick();setInterval(tick,1000)})();</script></body></html>
+</script><script type="application/json" id="gs-notas">{"version": "2026-12-19", "ultimo_cambio": "Icono PWA con logotipo Gama Sur, cache v8, leyes: guardado solo cambio real, telefono primero, sin scroll horizontal", "ordenes": ["logotipo dentro de la app no se toca, solo icono instalada", "diseno aprobado no cambia", "datos sagrados, sin ejemplos"], "arquitectura": "Francisco Cab/Gama Sur azul, PWA manifest+SW network-first, pagina general", "pendientes": ["renombrar repo a francisco-cab solo Alonso en GitHub Settings"], "riesgos": ["sin login en repo publico", "Android puede tardar en refrescar icono instalado; reinstalar desde link sin perder datos sincronizados"]}</script><script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}))}</script><script>(()=>{const el=document.getElementById('fcClock');const fmt=new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mexico_City',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true});const tick=()=>{el.textContent=fmt.format(new Date())};tick();setInterval(tick,1000)})();</script><script>
+(function(){
+'use strict';
+var DBB='https://mi-horario-3746e-default-rtdb.firebaseio.com/';
+var datos={personal:null,pagos:null,directorio:null,clientes:[]};
+function leerLocal(k){try{var x=JSON.parse(localStorage.getItem(k));return (x&&typeof x==='object')?x:null}catch(e){return null}}
+datos.personal=leerLocal('francisco_personal_v1');
+datos.pagos=leerLocal('francisco_pagos_negocio_v1');
+datos.directorio=leerLocal('francisco_directorio_v1');
+try{var cl=JSON.parse(localStorage.getItem('gamasur_clients_global'));if(Array.isArray(cl))datos.clientes=cl}catch(e){}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function parseISO(s){if(!s)return null;var p=String(s).split('-').map(Number);if(!p[0]||!p[1]||!p[2])return null;return new Date(p[0],p[1]-1,p[2])}
+function diasHasta(f){var d=parseISO(f);if(!d)return null;var h=new Date();h.setHours(0,0,0,0);return Math.round((d-h)/86400000)}
+function fmtFecha(f){var d=parseISO(f);if(!d)return'';return d.toLocaleDateString('es-MX',{day:'numeric',month:'short'})}
+function cuando(n){if(n<0)return 'Vencido hace '+(-n)+' d';if(n===0)return 'Vence hoy';if(n===1)return 'Vence ma\u00f1ana';return 'Vence en '+n+' d'}
+function juntarVencimientos(){
+ var out=[];
+ if(datos.personal){
+  (datos.personal.pagos||[]).forEach(function(p){var n=diasHasta(p.fecha);if(n!==null&&n<=7)out.push({n:n,titulo:p.concepto||'Pago',mod:'Personal \u00b7 Mis pagos',href:'personal.html#mod-pagos',fecha:p.fecha})});
+  (datos.personal.carros||[]).forEach(function(c){[['verificacion','Verificaci\u00f3n'],['seguro','Seguro'],['tenencia','Tenencia']].forEach(function(par){var n=diasHasta(c[par[0]]);if(n!==null&&n<=7)out.push({n:n,titulo:par[1]+(c.vehiculo?' \u00b7 '+c.vehiculo:''),mod:'Personal \u00b7 Mis carros',href:'personal.html#mod-carros',fecha:c[par[0]]})})});
+ }
+ if(datos.pagos){
+  (datos.pagos.items||[]).forEach(function(p){if(p.pagado)return;var n=diasHasta(p.fecha);if(n!==null&&n<=7)out.push({n:n,titulo:p.concepto||'Pago de negocio',mod:'Negocios \u00b7 Pagos',href:'pagos-negocio.html',fecha:p.fecha})});
+ }
+ out.sort(function(a,b){return a.n-b.n});
+ return out;
+}
+function renderVenc(){
+ var arr=juntarVencimientos();
+ var box=document.getElementById('vencBox');
+ if(!arr.length){box.hidden=true;return}
+ box.hidden=false;
+ document.getElementById('vencList').innerHTML=arr.map(function(v){
+  return '<a class="venc-row" href="'+v.href+'"><span class="chip '+(v.n<0?'bad':(v.n<=2?'warn':'ok'))+'">'+esc(cuando(v.n))+'</span><span class="venc-t"><b>'+esc(v.titulo)+'</b><small>'+esc(v.mod)+' \u00b7 '+esc(fmtFecha(v.fecha))+'</small></span><span class="arrow">\u203a</span></a>'
+ }).join('');
+}
+function norm(s){return String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
+function entradas(){
+ var e=[];
+ if(datos.directorio)(datos.directorio.items||[]).forEach(function(c){e.push({t:c.nombre||'',d:c.rol||'Contacto de obra',m:'Directorio de obra',href:'directorio.html'})});
+ datos.clientes.forEach(function(c){e.push({t:c.empresa||c.nombre||'',d:(c.empresa&&c.nombre)?c.nombre:'Cliente Gama Sur',m:'Clientes',href:'clientes.html'})});
+ if(datos.personal){
+  (datos.personal.notas||[]).forEach(function(n){e.push({t:n.titulo||'',d:(n.texto||'').slice(0,60),m:'Notas e ideas',href:'personal.html#mod-notas'})});
+  (datos.personal.pagos||[]).forEach(function(p){e.push({t:p.concepto||'',d:'Pago personal',m:'Mis pagos',href:'personal.html#mod-pagos'})});
+  (datos.personal.documentos||[]).forEach(function(d){e.push({t:d.nombre||'',d:'Documento a la mano',m:'Documentos',href:'personal.html#mod-documentos'})});
+ }
+ if(datos.pagos)(datos.pagos.items||[]).forEach(function(p){e.push({t:p.concepto||'',d:p.para||'Pago de negocio',m:'Pagos de negocio',href:'pagos-negocio.html'})});
+ return e.filter(function(x){return x.t});
+}
+var indice=[];
+function renderBusca(){
+ var q=norm(document.getElementById('qGlobal').value).trim();
+ var host=document.getElementById('qRes');
+ if(q.length<2){host.innerHTML='';return}
+ var res=indice.filter(function(e){return norm(e.t+' '+e.d+' '+e.m).indexOf(q)>=0}).slice(0,30);
+ if(!res.length){host.innerHTML='<p class="qempty">Sin resultados para esa b\u00fasqueda.</p>';return}
+ host.innerHTML=res.map(function(e){return '<a class="q-row" href="'+e.href+'"><span class="q-t"><b>'+esc(e.t)+'</b><small>'+esc(e.m)+(e.d?' \u00b7 '+esc(e.d):'')+'</small></span><span class="arrow">\u203a</span></a>'}).join('');
+}
+function refrescar(){indice=entradas();renderVenc();renderBusca()}
+document.getElementById('qGlobal').addEventListener('input',renderBusca);
+refrescar();
+function traer(nodo,clave){
+ fetch(DBB+nodo+'/state.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(rem){
+  if(!rem||typeof rem!=='object')return;
+  var loc=datos[clave];
+  if(!loc||(rem.updatedAt||0)>=(loc.updatedAt||0)){datos[clave]=rem;refrescar()}
+ }).catch(function(){});
+}
+traer('app-francisco-personal','personal');
+traer('app-francisco-pagos-negocio','pagos');
+traer('app-francisco-directorio','directorio');
+})();
+</script></body></html>
