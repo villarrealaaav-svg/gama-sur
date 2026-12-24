@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Directorio de obra · Francisco Cab</title><meta name="theme-color" content="#1e3a5f"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg" type="image/svg+xml"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Francisco Cab">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>:root{--paper:#f0ede6;--card:#ffffff;--ink:#1c1916;--ink-soft:#6b6760;--ink-muted:#a09c96;--line:#e0dacb;--clay:#2563eb;--navy:#1e3a5f;--clay-pale:rgba(37,99,235,.10);--radius:14px;--pill:999px;--green:#15803d;--greenp:#dcfce7;--red:#b91c1c;--redp:#fee2e2}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{overflow-x:clip;background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,sans-serif;line-height:1.5;min-height:100dvh}
+.wrap{max-width:560px;margin:0 auto;padding:0 1.25rem 2.5rem}
+header{padding:2rem 0 .4rem}
+.back{display:inline-flex;gap:.4rem;font-size:.8rem;font-weight:600;color:var(--ink-muted);text-decoration:none;margin-bottom:1.1rem}
+.kicker{font-size:.68rem;letter-spacing:.26em;text-transform:uppercase;color:var(--clay);font-weight:700}
+h1{font-family:'DM Serif Display',Georgia,serif;font-weight:600;font-size:clamp(2rem,8vw,2.7rem);line-height:1.02;letter-spacing:-.02em;margin-top:.5rem}
+h1 em{font-style:italic;color:#1e3a5f}
+.sub{font-size:.9rem;color:var(--ink-soft);margin-top:.65rem;max-width:42rem}
+nav{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.2rem 0 .4rem}
+nav a{padding:.5rem .95rem;border:1px solid var(--line);border-radius:var(--pill);background:var(--card);color:var(--ink);text-decoration:none;font-size:.82rem;font-weight:600}
+nav a.activo{background:#1e3a5f;border-color:#1e3a5f;color:var(--card)}
+.sync{font-size:.8rem;color:var(--ink-soft);margin:.4rem 0 0}
+section.mod{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:1.15rem 1.25rem;margin-top:1rem}
+.empty{font-size:.88rem;color:var(--ink-muted);padding:.6rem 0}
+.item{border-top:1px solid var(--line);padding:.75rem 0}
+.item:first-of-type{border-top:0}
+.item .t{font-weight:700;font-size:1.05rem}
+.item .d{font-size:.88rem;color:var(--ink-soft);white-space:pre-wrap}
+.item .acts{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.55rem}
+button{font:inherit;cursor:pointer;border:0;border-radius:var(--pill);padding:.6rem 1rem;font-weight:700;font-size:.9rem}
+a.btn{display:inline-block;text-decoration:none;border-radius:var(--pill);padding:.6rem 1rem;font-weight:800;font-size:.9rem}
+.btn-call{background:var(--clay-pale);color:var(--navy)}
+.btn-wa{background:var(--greenp);color:var(--green)}
+.btn-add{background:var(--clay-pale);color:var(--clay);width:100%;padding:.85rem;font-size:1rem;margin-top:.6rem}
+.btn-mini{background:var(--clay-pale);color:var(--navy);padding:.45rem .8rem;font-size:.82rem}
+.btn-danger{background:var(--redp);color:var(--red);padding:.45rem .8rem;font-size:.82rem}
+form.modform{display:none;margin-top:.8rem;border-top:1px dashed var(--line);padding-top:.8rem}
+form.modform.open{display:block}
+label{font-size:.78rem;font-weight:800;color:var(--ink-soft);display:block;margin:.7rem 0 .3rem;text-transform:uppercase;letter-spacing:.06em}
+input,textarea{width:100%;font:inherit;font-size:1rem;padding:.75rem;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+textarea{min-height:64px;resize:vertical}
+.formacts{display:flex;gap:.5rem;margin-top:1rem}
+.btn-save{background:var(--navy);color:#fff;flex:1;padding:.85rem;font-size:1rem}
+.btn-cancel{background:var(--card);border:1px solid var(--line);color:var(--ink-soft);padding:.85rem 1.1rem}
+.search{margin-top:1rem}
+footer{text-align:center;font-family:'DM Serif Display',Georgia,serif;font-style:italic;color:var(--ink-muted);padding:2rem 0 0}
+@media(min-width:700px){.wrap{max-width:900px;padding:0 2rem 3rem}h1{font-size:3.2rem}}
+</style></head><body><div class="wrap">
+<header><a class="back" href="negocios.html">‹ Negocios</a>
+<div class="kicker">Francisco Cab · Negocios</div><h1>Directorio de <em>obra</em></h1><p class="sub">Proveedores, maestros y contactos de obra, con llamada y WhatsApp en un toque. Aparte del directorio de clientes de Gama Sur.</p>
+<nav aria-label="Francisco Cab"><a href="index.html">Inicio</a><a href="negocios.html">Negocios</a><a href="calendario-francisco.html">Casa</a><a href="personal.html">Personal</a></nav>
+<p class="sync" id="sync">Guardado ✓</p></header>
+
+<div class="search"><input id="q" type="search" placeholder="Buscar contacto…" autocomplete="off"></div>
+
+<section class="mod"><div class="list" id="list"></div><button class="btn-add" id="addBtn">+ Agregar contacto</button>
+<form class="modform" id="form">
+<label for="f-nombre">Nombre</label><input id="f-nombre" type="text" placeholder="Nombre del contacto">
+<label for="f-rol">Empresa / oficio</label><input id="f-rol" type="text" placeholder="Ej: Proveedor de block, maestro albañil…">
+<label for="f-tel">Teléfono (10 dígitos)</label><input id="f-tel" type="tel" inputmode="tel" placeholder="Ej: 993 000 0000">
+<label for="f-notas">Notas</label><textarea id="f-notas"></textarea>
+<div class="formacts"><button type="submit" class="btn-save">Guardar</button><button type="button" class="btn-cancel" id="cancelBtn">Cancelar</button></div>
+</form></section>
+
+<footer>Francisco <em>Cab</em></footer></div>
+<script type="application/json" id="gs-notas">{"version": "2026-12-23", "ultimo_cambio": "Directorio de obra nuevo: contactos con llamada y WhatsApp en un toque; guardado local + Firebase (nodo app-francisco-directorio). clientes.html (clientes Gama Sur) no se toco", "ordenes": ["solo lo pedido", "datos sagrados, sin ejemplos"], "arquitectura": "Francisco Cab/Gama Sur azul, pagina general con guardado compartido", "pendientes": [], "riesgos": ["sin login en repo publico"]}</script>
+<script>
+'use strict';
+const DB='https://mi-horario-3746e-default-rtdb.firebaseio.com/app-francisco-directorio/state.json';
+const KEY='francisco_directorio_v1';
+let state; try{state=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!state||typeof state!=='object'||Array.isArray(state))state={};
+if(!Array.isArray(state.items))state.items=[];
+if(!state.updatedAt)state.updatedAt=0;
+let dirty=false,saveTimer=null,editingId=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function digitos(t){let d=String(t||'').replace(/\D/g,'');if(d.length===10)d='52'+d;return d}
+function render(){
+ const host=$('list');
+ const q=($('q').value||'').trim().toLowerCase();
+ let arr=state.items.slice().sort((a,b)=>String(a.nombre||'').localeCompare(String(b.nombre||'')));
+ if(q)arr=arr.filter(c=>[c.nombre,c.rol,c.tel,c.notas].some(v=>String(v||'').toLowerCase().includes(q)));
+ if(!arr.length){host.innerHTML='<p class="empty">'+(state.items.length?'Sin resultados para esa búsqueda.':'Todavía nada aquí.')+'</p>';return}
+ host.innerHTML=arr.map(it=>{const d=digitos(it.tel);return '<div class="item"><div class="t">'+esc(it.nombre)+'</div>'
+  +(it.rol?'<div class="d">'+esc(it.rol)+'</div>':'')
+  +(it.tel?'<div class="d">📞 '+esc(it.tel)+'</div>':'')
+  +(it.notas?'<div class="d">'+esc(it.notas)+'</div>':'')
+  +'<div class="acts">'
+  +(d?'<a class="btn btn-call" href="tel:+'+d+'">📞 Llamar</a><a class="btn btn-wa" href="https://wa.me/'+d+'" target="_blank" rel="noopener">WhatsApp</a>':'')
+  +'<button class="btn-mini" data-act="edit" data-id="'+it.id+'">Editar</button>'
+  +'<button class="btn-danger" data-act="del" data-id="'+it.id+'">Quitar</button></div></div>'}).join('');
+}
+function openForm(it){
+ $('form').classList.add('open');
+ $('f-nombre').value=it?(it.nombre||''):'';
+ $('f-rol').value=it?(it.rol||''):'';
+ $('f-tel').value=it?(it.tel||''):'';
+ $('f-notas').value=it?(it.notas||''):'';
+ editingId=it?it.id:null;
+ $('f-nombre').focus();
+}
+$('addBtn').onclick=()=>openForm(null);
+$('cancelBtn').onclick=()=>{$('form').classList.remove('open');editingId=null};
+$('q').addEventListener('input',render);
+$('form').addEventListener('submit',e=>{
+ e.preventDefault();
+ const nombre=$('f-nombre').value.trim();
+ if(!nombre){alert('Falta el nombre.');$('f-nombre').focus();return}
+ const data={nombre,rol:$('f-rol').value.trim(),tel:$('f-tel').value.trim(),notas:$('f-notas').value.trim()};
+ if(editingId){const it=state.items.find(x=>x.id===editingId);if(it)Object.assign(it,data)}
+ else state.items.push(Object.assign({id:uid()},data));
+ editingId=null;$('form').classList.remove('open');changed();
+});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;
+ const it=state.items.find(x=>x.id===b.dataset.id);if(!it)return;
+ if(b.dataset.act==='edit')openForm(it);
+ else if(b.dataset.act==='del'){if(confirm('¿Quitar este contacto?')){state.items=state.items.filter(x=>x.id!==it.id);changed()}}
+});
+function changed(){state.updatedAt=Date.now();dirty=true;try{localStorage.setItem(KEY,JSON.stringify(state))}catch(err){}render();clearTimeout(saveTimer);saveTimer=setTimeout(push,1200)}
+async function push(){if(!dirty)return;try{$('sync').textContent='Guardando…';const r=await fetch(DB,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(state)});if(!r.ok)throw 0;dirty=false;$('sync').textContent='Guardado ✓ · sincronizado'}catch(e){$('sync').textContent='Sin conexión · guardado en este aparato'}}
+async function pull(){
+ const ae=document.activeElement;
+ if(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName))return;
+ if(editingId)return;
+ if(dirty){push();return}
+ try{const r=await fetch(DB,{cache:'no-store'});if(!r.ok)return;const remote=await r.json();
+  if(remote&&typeof remote==='object'&&(remote.updatedAt||0)>(state.updatedAt||0)){state=remote;if(!Array.isArray(state.items))state.items=[];try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}render()}
+  else if(!remote){push()}
+  $('sync').textContent='Guardado ✓ · sincronizado'}catch(e){$('sync').textContent='Sin conexión · guardado en este aparato'}}
+render();pull();setInterval(pull,12000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(dirty)push()}else pull()});
+addEventListener('pagehide',()=>{if(dirty)push()});
+</script><script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}))}</script></body></html>

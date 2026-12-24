@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadoras rápidas · Francisco Cab</title><meta name="theme-color" content="#1e3a5f"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg" type="image/svg+xml"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Francisco Cab">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>:root{--paper:#f0ede6;--card:#ffffff;--ink:#1c1916;--ink-soft:#6b6760;--ink-muted:#a09c96;--line:#e0dacb;--clay:#2563eb;--navy:#1e3a5f;--clay-pale:rgba(37,99,235,.10);--radius:14px;--pill:999px;--green:#15803d;--greenp:#dcfce7}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{overflow-x:clip;background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,sans-serif;line-height:1.5;min-height:100dvh}
+.wrap{max-width:560px;margin:0 auto;padding:0 1.25rem 2.5rem}
+header{padding:2rem 0 .4rem}
+.back{display:inline-flex;gap:.4rem;font-size:.8rem;font-weight:600;color:var(--ink-muted);text-decoration:none;margin-bottom:1.1rem}
+.kicker{font-size:.68rem;letter-spacing:.26em;text-transform:uppercase;color:var(--clay);font-weight:700}
+h1{font-family:'DM Serif Display',Georgia,serif;font-weight:600;font-size:clamp(2rem,8vw,2.7rem);line-height:1.02;letter-spacing:-.02em;margin-top:.5rem}
+h1 em{font-style:italic;color:#1e3a5f}
+.sub{font-size:.9rem;color:var(--ink-soft);margin-top:.65rem;max-width:42rem}
+nav{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.2rem 0 .4rem}
+nav a{padding:.5rem .95rem;border:1px solid var(--line);border-radius:var(--pill);background:var(--card);color:var(--ink);text-decoration:none;font-size:.82rem;font-weight:600}
+nav a.activo{background:#1e3a5f;border-color:#1e3a5f;color:var(--card)}
+section.calc{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:1.15rem 1.25rem;margin-top:1rem}
+section.calc h2{font-family:'DM Serif Display',Georgia,serif;font-weight:600;font-size:1.35rem}
+section.calc h2 em{font-style:italic;color:var(--clay)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+label{font-size:.78rem;font-weight:800;color:var(--ink-soft);display:block;margin:.7rem 0 .3rem;text-transform:uppercase;letter-spacing:.06em}
+input{width:100%;font:inherit;font-size:1.05rem;padding:.75rem;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+.res{margin-top:1rem;border-top:1px dashed var(--line);padding-top:.7rem;font-size:.95rem}
+.res .row{display:flex;justify-content:space-between;gap:1rem;padding:.25rem 0}
+.res .total{font-size:1.25rem;font-weight:800;color:var(--navy)}
+button{font:inherit;cursor:pointer;border:0;border-radius:var(--pill);font-weight:800}
+.btn-wa{background:var(--greenp);color:var(--green);width:100%;padding:.9rem;font-size:1rem;margin-top:.8rem}
+footer{text-align:center;font-family:'DM Serif Display',Georgia,serif;font-style:italic;color:var(--ink-muted);padding:2rem 0 0}
+@media(min-width:700px){.wrap{max-width:900px;padding:0 2rem 3rem}h1{font-size:3.2rem}}
+</style></head><body><div class="wrap">
+<header><a class="back" href="negocios.html">‹ Negocios</a>
+<div class="kicker">Francisco Cab · Negocios</div><h1>Calculadoras <em>rápidas</em></h1><p class="sub">Cuentas de campo en segundos. Ponga sus precios una vez: se quedan guardados en este aparato.</p>
+<nav aria-label="Francisco Cab"><a href="index.html">Inicio</a><a href="negocios.html">Negocios</a><a href="calendario-francisco.html">Casa</a><a href="personal.html">Personal</a></nav></header>
+
+<section class="calc" id="c-tablarroca"><h2><em>Tablarroca</em></h2>
+<div class="grid2"><div><label>Largo (m)</label><input type="number" inputmode="decimal" min="0" step="any" data-in="largo"></div><div><label>Alto (m)</label><input type="number" inputmode="decimal" min="0" step="any" data-in="alto"></div></div>
+<label>Precio por m² ($)</label><input type="number" inputmode="decimal" min="0" step="any" data-in="precio">
+<div class="res"><div class="row"><span>Superficie</span><b data-out="m2">0 m²</b></div><div class="row total"><span>Total</span><b data-out="total">$0</b></div></div>
+<button class="btn-wa" data-wa>📲 Mandar cuenta por WhatsApp</button></section>
+
+<section class="calc" id="c-losa"><h2><em>Losa</em></h2>
+<div class="grid2"><div><label>Largo (m)</label><input type="number" inputmode="decimal" min="0" step="any" data-in="largo"></div><div><label>Ancho (m)</label><input type="number" inputmode="decimal" min="0" step="any" data-in="ancho"></div></div>
+<label>Precio por m² ($)</label><input type="number" inputmode="decimal" min="0" step="any" data-in="precio">
+<div class="res"><div class="row"><span>Superficie</span><b data-out="m2">0 m²</b></div><div class="row total"><span>Total</span><b data-out="total">$0</b></div></div>
+<button class="btn-wa" data-wa>📲 Mandar cuenta por WhatsApp</button></section>
+
+<section class="calc" id="c-pintura"><h2><em>Pintura</em></h2>
+<div class="grid2"><div><label>Largo (m)</label><input type="number" inputmode="decimal" min="0" step="any" data-in="largo"></div><div><label>Alto (m)</label><input type="number" inputmode="decimal" min="0" step="any" data-in="alto"></div></div>
+<div class="grid2"><div><label>Manos</label><input type="number" inputmode="numeric" min="1" step="1" data-in="manos" value="2"></div><div><label>Precio por m² ($)</label><input type="number" inputmode="decimal" min="0" step="any" data-in="precio"></div></div>
+<div class="res"><div class="row"><span>Superficie a pintar</span><b data-out="m2">0 m²</b></div><div class="row total"><span>Total</span><b data-out="total">$0</b></div></div>
+<button class="btn-wa" data-wa>📲 Mandar cuenta por WhatsApp</button></section>
+
+<section class="calc" id="c-block"><h2><em>Block</em></h2>
+<div class="grid2"><div><label>Largo del muro (m)</label><input type="number" inputmode="decimal" min="0" step="any" data-in="largo"></div><div><label>Alto del muro (m)</label><input type="number" inputmode="decimal" min="0" step="any" data-in="alto"></div></div>
+<div class="grid2"><div><label>Piezas por m²</label><input type="number" inputmode="decimal" min="0" step="any" data-in="ppm2" value="12.5"></div><div><label>Precio por pieza ($)</label><input type="number" inputmode="decimal" min="0" step="any" data-in="precio"></div></div>
+<div class="res"><div class="row"><span>Superficie</span><b data-out="m2">0 m²</b></div><div class="row"><span>Piezas</span><b data-out="piezas">0</b></div><div class="row total"><span>Total</span><b data-out="total">$0</b></div></div>
+<button class="btn-wa" data-wa>📲 Mandar cuenta por WhatsApp</button></section>
+
+<footer>Francisco <em>Cab</em></footer></div>
+<script type="application/json" id="gs-notas">{"version": "2026-12-23", "ultimo_cambio": "Calculadoras rapidas nuevas: tablarroca, losa, pintura y block con precio editable y texto listo para WhatsApp; precios guardados localmente", "ordenes": ["solo lo pedido", "datos sagrados, sin ejemplos"], "arquitectura": "Francisco Cab/Gama Sur azul, pagina general", "pendientes": [], "riesgos": ["sin login en repo publico"]}</script>
+<script>
+'use strict';
+const KEY='francisco_calculadoras_v1';
+let saved={};try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const money=n=>'$'+Number(n||0).toLocaleString('es-MX',{maximumFractionDigits:2});
+const num=(v,d)=>{const n=parseFloat(v);return isNaN(n)?(d||0):n};
+function val(sec,k){const el=sec.querySelector('[data-in="'+k+'"]');return el?num(el.value,0):0}
+function cuenta(sec){
+ const id=sec.id;let lineas=[],m2=0,total=0,piezas=null;
+ if(id==='c-tablarroca'){const L=val(sec,'largo'),A=val(sec,'alto'),P=val(sec,'precio');m2=L*A;total=m2*P;
+  lineas=['Cuenta rápida — Tablarroca','Medida: '+L+' × '+A+' m = '+m2.toFixed(2)+' m²','Precio por m²: '+money(P),'Total: '+money(total)]}
+ if(id==='c-losa'){const L=val(sec,'largo'),A=val(sec,'ancho'),P=val(sec,'precio');m2=L*A;total=m2*P;
+  lineas=['Cuenta rápida — Losa','Medida: '+L+' × '+A+' m = '+m2.toFixed(2)+' m²','Precio por m²: '+money(P),'Total: '+money(total)]}
+ if(id==='c-pintura'){const L=val(sec,'largo'),A=val(sec,'alto'),M=Math.max(1,val(sec,'manos',2)),P=val(sec,'precio');m2=L*A*M;total=m2*P;
+  lineas=['Cuenta rápida — Pintura','Medida: '+L+' × '+A+' m × '+M+' manos = '+m2.toFixed(2)+' m²','Precio por m²: '+money(P),'Total: '+money(total)]}
+ if(id==='c-block'){const L=val(sec,'largo'),A=val(sec,'alto'),PP=val(sec,'ppm2',12.5),P=val(sec,'precio');m2=L*A;piezas=Math.ceil(m2*PP);total=piezas*P;
+  lineas=['Cuenta rápida — Block','Muro: '+L+' × '+A+' m = '+m2.toFixed(2)+' m²','Piezas: '+piezas+' ('+PP+' por m²)','Precio por pieza: '+money(P),'Total: '+money(total)]}
+ const o2=sec.querySelector('[data-out="m2"]');if(o2)o2.textContent=m2.toFixed(2)+' m²';
+ const op=sec.querySelector('[data-out="piezas"]');if(op)op.textContent=piezas===null?'—':piezas.toLocaleString('es-MX');
+ const ot=sec.querySelector('[data-out="total"]');if(ot)ot.textContent=money(total);
+ sec._texto=lineas.join('\n');
+}
+function persist(){document.querySelectorAll('section.calc').forEach(sec=>{saved[sec.id]=saved[sec.id]||{};sec.querySelectorAll('[data-in]').forEach(el=>{saved[sec.id][el.dataset.in]=el.value})});try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}}
+document.querySelectorAll('section.calc').forEach(sec=>{
+ if(saved[sec.id])sec.querySelectorAll('[data-in]').forEach(el=>{if(saved[sec.id][el.dataset.in]!=null&&saved[sec.id][el.dataset.in]!=='')el.value=saved[sec.id][el.dataset.in]});
+ sec.addEventListener('input',()=>{cuenta(sec);persist()});
+ sec.querySelector('[data-wa]').addEventListener('click',()=>{cuenta(sec);window.open('https://wa.me/?text='+encodeURIComponent(sec._texto),'_blank')});
+ cuenta(sec);
+});
+</script><script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}))}</script></body></html>
