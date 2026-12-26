@@ -151,4 +151,4 @@ $('rate').oninput=e=>{week().rate=+e.target.value||0;changed(false)};
 $('addAdv').onclick=()=>{week().advances.push({id:'CO-ADV-'+current+'-'+(week().advances.length+1),concept:'Adelanto',amount:0});changed()};
 render();pull();setInterval(pull,5000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(dirty)push()}else pull()});addEventListener('pagehide',()=>{if(dirty)push()});
-</script><script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{}))}</script></body></html>
+</script></body></html>
